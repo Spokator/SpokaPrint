@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Logique de SpokaPrint partagée par l'interface et la ligne de commande, construite sur le moteur de SpokaPilote. -->
+  <PropertyGroup>
+    <RootNamespace>SpokaPrint.Engine</RootNamespace>
+    <AssemblyName>SpokaPrint.Engine</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\external\SpokaPilote\src\SpokaPilote.Core\SpokaPilote.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpokaPrint.Tests" />
+  </ItemGroup>
+</Project>
