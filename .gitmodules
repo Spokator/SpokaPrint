@@ -1,0 +1,3 @@
+[submodule "external/SpokaPilote"]
+	path = external/SpokaPilote
+	url = https://github.com/Spokator/SpokaPilote.git

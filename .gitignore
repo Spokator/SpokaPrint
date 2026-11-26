@@ -1,0 +1,12 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+artifacts/
+out/
+TestResults/
+dist/
+
+# Espace de travail des agents Claude Code (worktrees)
+.claude/
