@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>spokaprint</AssemblyName>
+    <AssemblyTitle>SpokaPrint (ligne de commande)</AssemblyTitle>
+    <RootNamespace>SpokaPrint.Cli</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\SpokaPrint.App\Assets\SpokaPrint.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SpokaPrint.Engine\SpokaPrint.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SpokaPrint.Tests" />
+  </ItemGroup>
+</Project>
