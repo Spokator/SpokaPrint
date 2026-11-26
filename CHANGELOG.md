@@ -1,0 +1,50 @@
+# Journal des versions
+
+## 1.0.0 — 26/11/2026
+
+Première version de **SpokaPrint**, issue du module d'imprimantes de SpokaPilote et dédiée au déploiement
+d'imprimantes d'entreprise sur de grands parcs (milliers de postes, nombreux sites).
+
+**Découverte du réseau (lecture seule)**
+- Balayage des sous-réseaux du poste, ou d'une liste de plages (CIDR jusqu'à /16, plages, adresses, noms DNS, fichier
+  de plages par site) ; plages trop larges refusées plutôt que tronquées.
+- Identification SNMP v2c et IPP : modèle exact, numéro de série, adresse MAC, emplacement, nom DNS, protocoles.
+- Compteur de pages, état, alertes et niveaux des consommables (Printer-MIB) ; filtres (texte, marque, non
+  installées, alertes) ; export CSV (protégé contre les formules) et JSON.
+- Balayage discret et réglable : adresses en parallèle (64 par défaut), délai par port, communauté SNMP.
+
+**Installation sur un poste**
+- Depuis une adresse IP ou un nom DNS (conservé dans le port) : pilote vérifié par le moteur de SpokaPilote — déjà
+  présent, dépôt interne, Microsoft Update Catalog (WHQL, modèle exact puis universel du constructeur), pilote IPP de
+  Windows ; paquet contrôlé (signature, modèle) avant installation, vérification possible sans rien installer.
+- Port TCP/IP (RAW/LPR) ou file IPP, nom, emplacement, imprimante par défaut, partage, page de test.
+
+**Profils de déploiement**
+- Format des profils d'imprimantes de SpokaPilote (mêmes fichiers, même console centrale) ; éditeur avec groupes,
+  conditions par sous-réseau, nom de poste, exclusions, **site Active Directory** et **unité d'organisation**
+  (profil en version 2, refusé par les versions qui ne connaissent pas ces critères).
+- Construction depuis un poste de référence ou depuis la découverte ; contrôle complet avant tout changement.
+- Déploiement idempotent (créée / à jour / mise à jour / retirée / échec), simulation, retrait facultatif des
+  imprimantes réseau non listées, test d'un profil pour un autre poste (nom, adresses, site, OU).
+- Rapport JSON par poste dans un dossier partagé et consolidation du parc (`spokaprint report`, CSV).
+
+**Inventaire et nettoyage**
+- Files d'impression (type, destination, pilote, état, travaux), pilotes et ports TCP/IP du poste ; export CSV/JSON.
+- Nettoyage des ports et pilotes tiers inutilisés, après confirmation et sauvegarde (script `restaurer.ps1`) ; les
+  pilotes de Windows ne sont jamais retirés.
+
+**Automatisation**
+- Ligne de commande `spokaprint` pour scripts, GPO, Intune et RMM : `discover`, `install`, `find-driver`, `deploy`,
+  `remove`, `inventory`, `cleanup`, `profile export|from-discovery|validate|show|test`, `report`, `schedule`,
+  `config`, `self-update` ; aide par commande ; codes de sortie 0 / 1 / 2 / 3010 (et 64 pour un usage incorrect).
+- Tâche planifiée `\SpokaPrint\Deploiement` en compte SYSTEM : au démarrage, à l'ouverture de session et/ou chaque
+  jour (délai aléatoire), profil sur un partage, en HTTPS ou publié par la console ; journal de chaque exécution.
+
+**Interface**
+- Windows 11 (thème Fluent clair ou sombre), navigation latérale (Accueil, Découverte, Imprimantes de ce poste,
+  Profils, Paramètres), raccourcis clavier, noms accessibles pour les lecteurs d'écran, français et anglais.
+- Mise à jour automatique depuis les Releases GitHub de SpokaPrint (taille et SHA-256 vérifiés).
+
+**Moteur**
+- SpokaPilote.Core en sous-module (`external/SpokaPilote`) : identité de produit propre (données dans
+  `%ProgramData%\SpokaPrint`, journaux `spokaprint-*.log`, tâches dans `\SpokaPrint`), sans effet sur SpokaPilote.
