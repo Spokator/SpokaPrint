@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <!-- Pas « SpokaPrint » : Windows ignore la casse et la CLI s'appelle spokaprint.exe dans le même dossier. -->
+    <AssemblyName>SpokaPrint.App</AssemblyName>
+    <AssemblyTitle>SpokaPrint</AssemblyTitle>
+    <RootNamespace>SpokaPrint.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\SpokaPrint.ico</ApplicationIcon>
+    <!-- Thème Fluent natif de WPF (API marquée expérimentale) -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SpokaPrint.Engine\SpokaPrint.Engine.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\SpokaPrint.ico" />
+    <EmbeddedResource Include="Localization\en.json" />
+  </ItemGroup>
+</Project>
