@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 1.0.0 — 26/11/2026
+## 1.0.0 — 27/11/2026
 
 Première version de **SpokaPrint**, issue du module d'imprimantes de SpokaPilote et dédiée au déploiement
 d'imprimantes d'entreprise sur de grands parcs (milliers de postes, nombreux sites).
