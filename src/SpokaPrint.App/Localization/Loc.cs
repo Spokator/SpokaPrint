@@ -17,6 +17,7 @@ namespace SpokaPrint.App.Localization;
 public static class Loc
 {
     private static Dictionary<string, string> _dictionary = new(StringComparer.Ordinal);
+    private static HashSet<string> _english = new(StringComparer.Ordinal);
 
     /// <summary>« fr » ou « en ».</summary>
     public static string Language { get; private set; } = "fr";
@@ -41,6 +42,7 @@ public static class Loc
             if (data is not null)
             {
                 _dictionary = new Dictionary<string, string>(data, StringComparer.Ordinal);
+                _english = new HashSet<string>(data.Values.Select(Normalize), StringComparer.Ordinal);
                 // Le XAML fusionne les espaces consécutifs du texte : on indexe aussi la forme normalisée.
                 foreach (var (key, value) in data) _dictionary.TryAdd(Normalize(key), value);
             }
@@ -60,6 +62,8 @@ public static class Loc
         if (!IsEnglish || string.IsNullOrEmpty(french)) return french;
         if (_dictionary.TryGetValue(french, out var english)) return english;
         if (_dictionary.TryGetValue(Normalize(french), out english)) return english;
+        // Texte déjà traduit (par l'extension {l:Tr} puis revu par Translate) : rien à signaler.
+        if (_english.Contains(Normalize(french))) return french;
         // Texte sans traduction (hors nombres, symboles, noms propres sans lettre minuscule) : noté pour le contrôle
         // des captures (--screenshot --lang en écrit la liste).
         if (french.Any(char.IsLower)) lock (Missing) Missing.Add(Normalize(french));

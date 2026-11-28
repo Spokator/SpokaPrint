@@ -12,7 +12,11 @@ using SpokaPrint.Engine.Profiles;
 
 namespace SpokaPrint.App.ViewModels;
 
-/// <summary>Page « Profils » : éditeur, simulation et application, automatisation (tâche planifiée).</summary>
+/// <summary>
+/// Page « Déployer sur plusieurs postes » : un profil est une liste d'imprimantes à installer sur plusieurs postes.
+/// Une seule page, en trois sections : 1. préparer la liste (départ guidé puis éditeur), 2. vérifier et appliquer sur
+/// ce poste (simulation, test pour un autre poste), 3. automatiser (tâche planifiée, commande pour tout le parc).
+/// </summary>
 public sealed partial class MainViewModel
 {
     public ObservableCollection<ProfileGroupVM> Groups { get; } = new();
@@ -31,6 +35,8 @@ public sealed partial class MainViewModel
         SaveProfileCommand = new RelayCommand(() => SaveProfile(saveAs: false), () => !IsBusy);
         SaveProfileAsCommand = new RelayCommand(() => SaveProfile(saveAs: true), () => !IsBusy);
         ProfileFromThisPcCommand = new RelayCommand(ProfileFromThisPcAsync, () => !IsBusy);
+        ProfileFromNetworkCommand = new RelayCommand(ProfileFromNetwork, () => !IsBusy);
+        StartEmptyProfileCommand = new RelayCommand(() => { if (SelectedGroup is null) SelectedGroup = Groups[0]; return AddEntry(); }, () => !IsBusy);
         AddGroupCommand = new RelayCommand(AddGroup, () => !IsBusy);
         RemoveGroupCommand = new RelayCommand(RemoveGroup, () => !IsBusy && SelectedGroup is { IsCommon: false });
         AddEntryCommand = new RelayCommand(AddEntry, () => !IsBusy && SelectedGroup is not null);
@@ -51,9 +57,6 @@ public sealed partial class MainViewModel
         TestSite = Context.AdSite ?? "";
         TestOu = Context.ComputerDistinguishedName ?? "";
     }
-
-    private int _profileTab;
-    public int ProfileTab { get => _profileTab; set => Set(ref _profileTab, value); }
 
     // ------------------------------------------------------------------ document
 
@@ -95,6 +98,11 @@ public sealed partial class MainViewModel
     public RelayCommand SaveProfileCommand { get; private set; } = null!;
     public RelayCommand SaveProfileAsCommand { get; private set; } = null!;
     public RelayCommand ProfileFromThisPcCommand { get; private set; } = null!;
+    public RelayCommand ProfileFromNetworkCommand { get; private set; } = null!;
+    public RelayCommand StartEmptyProfileCommand { get; private set; } = null!;
+
+    /// <summary>Le profil contient au moins une imprimante (sinon : départ guidé « Comment voulez-vous commencer ? »).</summary>
+    public bool HasProfileEntries => Groups.Any(g => g.Entries.Count > 0);
     public RelayCommand AddGroupCommand { get; private set; } = null!;
     public RelayCommand RemoveGroupCommand { get; private set; } = null!;
     public RelayCommand AddEntryCommand { get; private set; } = null!;
@@ -167,6 +175,7 @@ public sealed partial class MainViewModel
         if (profile.Version == 2) ValidationMessages.Add("ℹ " + Loc.T("Critères Active Directory utilisés : profil enregistré en version 2 (les versions de SpokaPilote qui ne les connaissent pas refusent ce profil au lieu de l'appliquer partout)."));
         IsProfileValid = v.IsValid;
         OnPropertyChanged(nameof(ProfileCountLabel));
+        OnPropertyChanged(nameof(HasProfileEntries));
     }
 
     private bool ConfirmDiscard() =>
@@ -241,6 +250,19 @@ public sealed partial class MainViewModel
             IsDirty = true;
             Status = Loc.F("{0} imprimante(s) réseau reprise(s) de ce poste ; {1} ignorée(s) (locales, virtuelles ou WSD).", profile.Printers.Count, skipped.Count);
         });
+    }
+
+    /// <summary>
+    /// « À partir des imprimantes du réseau » : ajoute les imprimantes trouvées par la dernière recherche ; sans
+    /// recherche, ouvre « Imprimantes du réseau » et la lance.
+    /// </summary>
+    private Task ProfileFromNetwork()
+    {
+        if (Discovered.Count > 0) return AddDiscoveredToProfile();
+        SelectedPage = NetworkPage;
+        Status = Loc.T("Recherchez d'abord les imprimantes, puis cliquez sur « Ajouter au profil ».");
+        if (DiscoverCommand.CanExecute(null)) DiscoverCommand.Execute(null);
+        return Task.CompletedTask;
     }
 
     /// <summary>Ajoute des imprimantes découvertes au groupe sélectionné (ou aux imprimantes communes).</summary>
@@ -330,7 +352,7 @@ public sealed partial class MainViewModel
         if (UseEditorProfile)
         {
             profile = BuildProfile();
-            if (!profile.Validate().IsValid) { DeploySummary = Loc.T("Profil invalide : corrigez les erreurs signalées dans l'éditeur."); ProfileTab = 0; return; }
+            if (!profile.Validate().IsValid) { DeploySummary = Loc.T("Profil invalide : corrigez les erreurs signalées dans la section 1."); ShowSection(DeployPage, "DeployPrepare"); return; }
         }
         else if (DeploySource.Trim().Length == 0 && string.IsNullOrWhiteSpace(Settings.ServerUrl))
         {
@@ -522,6 +544,14 @@ public sealed partial class MainViewModel
     }
 
     // ------------------------------------------------------------------ démonstration
+
+    /// <summary>Mode capture : profil vide (départ guidé), puis profil d'exemple (démonstration) ou liste commencée.</summary>
+    public void PrepareCaptureProfile(bool empty)
+    {
+        if (empty) LoadDocument(new PrinterProfile { Name = Loc.T("Nouveau profil") }, null);
+        else if (IsDemo) LoadDocument(DemoProfile(), null);
+        else if (StartEmptyProfileCommand.CanExecute(null)) StartEmptyProfileCommand.Execute(null);
+    }
 
     private static PrinterProfile DemoProfile() => new()
     {

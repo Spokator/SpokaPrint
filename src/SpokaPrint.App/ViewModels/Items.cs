@@ -33,7 +33,13 @@ public sealed class DiscoveredRow(NetworkPrinter printer)
         }
     }
     public int? Lowest => Printer.LowestSupplyPercent;
+    /// <summary>Pastilles de couleur et niveaux des toners (colonne « Toner »).</summary>
+    public List<SupplyVM> Colorants { get; } = SupplyVM.Colorants(printer.Supplies);
+    public string SupplyWarning => SupplyVM.LowWarning(Printer.Supplies);
+    public string SuppliesAutomationName => string.Join(", ", Colorants.Select(s => s.Label));
+    public IReadOnlyList<SupplyVM> AllSupplies => Printer.Supplies.Select(s => new SupplyVM(s)).ToList();
     public string Installed => Printer.InstalledAs ?? "";
+    public string InstalledText => Printer.InstalledAs is { } n ? Loc.F("Oui (« {0} »)", n) : Loc.T("Non");
     public string IdentifiedBy => string.Join(" + ", Printer.IdentifiedBy);
     public string State => Printer.State is null ? "" : Loc.T(Printer.State);
     public string Alerts => string.Join(", ", Printer.Alerts.Select(Loc.T));
@@ -53,12 +59,66 @@ public sealed class DiscoveredRow(NetworkPrinter printer)
         filter.Length == 0 || new[] { Address, Model, Serial, Mac, Location, HostName, Installed }.Any(v => v.Contains(filter, StringComparison.OrdinalIgnoreCase));
 }
 
-public sealed class QueueRow(QueueInfo queue)
+/// <summary>Niveau d'un consommable, en mots simples (« Noir 64 % ») avec la couleur de la cartouche.</summary>
+public sealed class SupplyVM(SupplyLevel supply)
+{
+    public SupplyLevel Supply { get; } = supply;
+    public int? Percent => Supply.Percent;
+    public int Value => Supply.Percent ?? 0;
+    public bool IsLow => Supply.Percent is <= 15 && !Supply.IsReceptacle;
+    public string Name => FriendlyName(Supply);
+    public string PercentText => Supply.Percent is { } p ? $"{p} %" : "?";
+    public string Label => $"{Name} {PercentText}";
+    /// <summary>Couleur de la pastille : noir, cyan, magenta, jaune ; sinon couleur d'accent (null).</summary>
+    public string? Swatch => ColorKey(Supply.Description);
+
+    public static string? ColorKey(string description)
+    {
+        foreach (var (word, color) in new[] { ("Black", "#1F1F1F"), ("Noir", "#1F1F1F"), ("Cyan", "#00A3E0"), ("Magenta", "#D6007E"), ("Yellow", "#F2C200"), ("Jaune", "#F2C200") })
+            if (description.Contains(word, StringComparison.OrdinalIgnoreCase)) return color;
+        return null;
+    }
+
+    public static string FriendlyName(SupplyLevel s)
+    {
+        var d = s.Description;
+        foreach (var (word, name) in new[] { ("Black", "Noir"), ("Noir", "Noir"), ("Cyan", "Cyan"), ("Magenta", "Magenta"), ("Yellow", "Jaune"), ("Jaune", "Jaune") })
+            if (d.Contains(word, StringComparison.OrdinalIgnoreCase) && s.Kind is SupplyKind.Toner or SupplyKind.Ink or SupplyKind.Other) return Loc.T(name);
+        return s.Kind switch
+        {
+            SupplyKind.Drum => Loc.T("Tambour"),
+            SupplyKind.WasteToner or SupplyKind.WasteInk => Loc.T("Bac de récupération"),
+            SupplyKind.Fuser => Loc.T("Unité de fusion"),
+            _ => d.Length > 22 ? d[..22] + "…" : d,
+        };
+    }
+
+    /// <summary>Toners et encres seulement (pas le tambour ni le bac de récupération), dans l'ordre noir, cyan, magenta, jaune.</summary>
+    public static List<SupplyVM> Colorants(IEnumerable<SupplyLevel> supplies) => supplies
+        .Where(s => !s.IsReceptacle && s.Kind is SupplyKind.Toner or SupplyKind.Ink)
+        .Select(s => new SupplyVM(s))
+        .OrderBy(s => s.Swatch switch { "#1F1F1F" => 0, "#00A3E0" => 1, "#D6007E" => 2, "#F2C200" => 3, _ => 4 })
+        .ToList();
+
+    /// <summary>« Toner Jaune presque vide (8 %) » : le consommable le plus bas, s'il est à 15 % ou moins.</summary>
+    public static string LowWarning(IEnumerable<SupplyLevel> supplies)
+    {
+        var low = supplies.Where(s => !s.IsReceptacle && s.Percent is <= 15).OrderBy(s => s.Percent).FirstOrDefault();
+        if (low is null) return "";
+        return low.Percent == 0
+            ? Loc.F("{0} : vide, à remplacer", FriendlyName(low))
+            : Loc.F("{0} presque vide ({1} %)", FriendlyName(low), low.Percent);
+    }
+}
+
+/// <summary>Imprimante installée sur ce poste : carte « Mes imprimantes » de l'accueil et ligne de la liste détaillée.</summary>
+public sealed class QueueRow(QueueInfo queue, NetworkPrinter? seen = null, DateTime? seenAt = null)
 {
     public QueueInfo Queue { get; } = queue;
     public string Name => Queue.Name;
     public string Default => Queue.Printer.IsDefault ? "★" : "";
     public bool IsDefault => Queue.Printer.IsDefault;
+    public bool CanSetDefault => !IsDefault;
     public string Kind => Loc.T(Queue.Kind);
     public string Target => Queue.Printer.PortKind is InstalledPortKind.TcpIp or InstalledPortKind.Ipp ? Queue.Target : Queue.Printer.PortName;
     public string Driver => Queue.Printer.DriverName;
@@ -66,7 +126,99 @@ public sealed class QueueRow(QueueInfo queue)
     public string Jobs => Queue.Jobs == 0 ? "" : Queue.Jobs.ToString(CultureInfo.CurrentCulture);
     public string Shared => Queue.Printer.Shared ? Loc.T("oui") : "";
     public string Location => Queue.Printer.Location ?? "";
+    /// <summary>Imprimante réseau ou partagée : SpokaPrint peut la retirer (jamais PDF, XPS, OneNote, Fax, USB).</summary>
     public bool IsManaged => Queue.Printer.IsNetwork || Queue.Printer.IsConnection;
+
+    /// <summary>Imprimante logicielle de Windows ou d'une application (PDF, XPS, OneNote, Fax…).</summary>
+    public bool IsVirtual => IsVirtualPrinter(Queue.Printer);
+
+    public static bool IsVirtualPrinter(InstalledPrinter p)
+    {
+        if (p.PortKind != InstalledPortKind.Local) return false;
+        var port = p.PortName.Trim();
+        return port.Equals("PORTPROMPT:", StringComparison.OrdinalIgnoreCase) || port.Equals("nul:", StringComparison.OrdinalIgnoreCase) ||
+               port.Equals("SHRFAX:", StringComparison.OrdinalIgnoreCase) || port.Equals("FILE:", StringComparison.OrdinalIgnoreCase) ||
+               port.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase) || port.StartsWith("XPS", StringComparison.OrdinalIgnoreCase) ||
+               p.DriverName.StartsWith("Microsoft Print To PDF", StringComparison.OrdinalIgnoreCase) ||
+               p.DriverName.StartsWith("Microsoft XPS", StringComparison.OrdinalIgnoreCase) ||
+               p.DriverName.Contains("OneNote", StringComparison.OrdinalIgnoreCase) ||
+               p.DriverName.Contains("Fax", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>État en mots simples : « Prête », « Hors ligne », « Bourrage papier · 2 documents en attente ».</summary>
+    public string StatusText
+    {
+        get
+        {
+            var state = Queue.State.Length == 0 ? Loc.T("prête") : Loc.T(Queue.State);
+            state = state.Length > 0 ? char.ToUpper(state[0], CultureInfo.CurrentCulture) + state[1..] : state;
+            return Queue.Jobs switch
+            {
+                0 => state,
+                1 => state + " · " + Loc.T("1 document en attente"),
+                var n => state + " · " + Loc.F("{0} documents en attente", n),
+            };
+        }
+    }
+
+    /// <summary>Problème signalé par Windows (hors ligne, bourrage…) : texte mis en évidence.</summary>
+    public bool HasProblem => Queue.State.Length > 0 && Queue.State is not ("prête" or "impression" or "préchauffage");
+
+    /// <summary>Comment l'imprimante est reliée, en mots simples (« Imprimante réseau · 192.0.2.21 »).</summary>
+    public string ConnectionText => Queue.Printer.PortKind switch
+    {
+        InstalledPortKind.TcpIp or InstalledPortKind.Ipp => Loc.F("Imprimante réseau · {0}", Queue.Printer.Host ?? Queue.Target),
+        InstalledPortKind.Wsd => Loc.T("Imprimante réseau (détectée par Windows)"),
+        InstalledPortKind.Connection => Loc.F("Partagée par un serveur d'impression · {0}", Queue.Name),
+        _ when IsVirtual => Loc.T("Imprimante virtuelle (fichier ou application)"),
+        _ => Loc.F("Branchée sur ce poste ({0})", Queue.Printer.PortName),
+    };
+
+    /// <summary>Niveaux de toner relevés lors de la dernière recherche sur le réseau (vide si inconnus).</summary>
+    public List<SupplyVM> Supplies { get; } = seen is null ? new() : SupplyVM.Colorants(seen.Supplies);
+    public bool HasSupplies => Supplies.Count > 0;
+    public string SupplyWarning => seen is null ? "" : SupplyVM.LowWarning(seen.Supplies);
+    public string SuppliesDate => seenAt is { } d ? Loc.F("Niveaux relevés le {0:g}", d) : "";
+    public string Model => seen?.DisplayName ?? "";
+
+    /// <summary>Noms des boutons de la carte pour le lecteur d'écran (avec le nom de l'imprimante).</summary>
+    public string TestPageName => Loc.F("Imprimer une page de test sur « {0} »", Name);
+    public string SetDefaultName => Loc.F("Faire de « {0} » l'imprimante par défaut", Name);
+    public string RemoveName => Loc.F("Retirer « {0} » de ce poste", Name);
+
+    /// <summary>Nom lu par le lecteur d'écran pour la carte entière.</summary>
+    public string AutomationName => string.Join(", ", new[]
+    {
+        Name, IsDefault ? Loc.T("imprimante par défaut") : "", StatusText, ConnectionText,
+        string.Join(", ", Supplies.Select(s => s.Label)), SupplyWarning,
+    }.Where(s => s.Length > 0));
+}
+
+/// <summary>Imprimante trouvée par l'assistant « Ajouter une imprimante » (carte cliquable).</summary>
+public sealed class FoundPrinterVM(NetworkPrinter printer)
+{
+    public NetworkPrinter Printer { get; } = printer;
+    public string Title => Printer.DisplayName;
+    public string Location => Printer.Location ?? "";
+    public bool HasLocation => Location.Length > 0;
+    public string AddressLine => Printer.HostName is { Length: > 0 } h && h != Printer.Address ? $"{Printer.Address} · {h}" : Printer.Address;
+    public bool IsInstalled => Printer.InstalledAs is not null;
+    public string InstalledLabel => Printer.InstalledAs is { } n ? Loc.F("Déjà installée (« {0} »)", n) : "";
+    public string AutomationName => string.Join(", ", new[] { Title, Location, AddressLine, InstalledLabel }.Where(s => s.Length > 0));
+}
+
+/// <summary>Étape de l'assistant (indicateur de progression : à venir, en cours, terminée).</summary>
+public sealed class WizardStepVM(int number, string title) : ObservableObject
+{
+    public int Number { get; } = number;
+    public string Title { get; } = title;
+    private int _state;
+    /// <summary>0 : à venir · 1 : en cours · 2 : terminée.</summary>
+    public int State { get => _state; set { if (Set(ref _state, value)) { OnPropertyChanged(nameof(IsActive)); OnPropertyChanged(nameof(IsDone)); OnPropertyChanged(nameof(Badge)); OnPropertyChanged(nameof(AutomationName)); } } }
+    public bool IsActive => State == 1;
+    public bool IsDone => State == 2;
+    public string Badge => IsDone ? "✓" : Number.ToString(CultureInfo.CurrentCulture);
+    public string AutomationName => Loc.F("Étape {0} : {1}", Number, Title) + (IsActive ? " (" + Loc.T("en cours") + ")" : IsDone ? " (" + Loc.T("terminée") + ")" : "");
 }
 
 public sealed class DriverRow(DriverInfo driver)
