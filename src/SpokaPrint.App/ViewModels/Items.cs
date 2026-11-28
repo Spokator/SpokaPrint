@@ -69,12 +69,12 @@ public sealed class SupplyVM(SupplyLevel supply)
     public string Name => FriendlyName(Supply);
     public string PercentText => Supply.Percent is { } p ? $"{p} %" : "?";
     public string Label => $"{Name} {PercentText}";
-    /// <summary>Couleur de la pastille : noir, cyan, magenta, jaune ; sinon couleur d'accent (null).</summary>
+    /// <summary>Couleur de la pastille : noir (« text » : couleur du texte, visible en thème sombre), cyan, magenta, jaune ; sinon accent (null).</summary>
     public string? Swatch => ColorKey(Supply.Description);
 
     public static string? ColorKey(string description)
     {
-        foreach (var (word, color) in new[] { ("Black", "#1F1F1F"), ("Noir", "#1F1F1F"), ("Cyan", "#00A3E0"), ("Magenta", "#D6007E"), ("Yellow", "#F2C200"), ("Jaune", "#F2C200") })
+        foreach (var (word, color) in new[] { ("Black", "text"), ("Noir", "text"), ("Cyan", "#00A3E0"), ("Magenta", "#D6007E"), ("Yellow", "#F2C200"), ("Jaune", "#F2C200") })
             if (description.Contains(word, StringComparison.OrdinalIgnoreCase)) return color;
         return null;
     }
@@ -97,7 +97,7 @@ public sealed class SupplyVM(SupplyLevel supply)
     public static List<SupplyVM> Colorants(IEnumerable<SupplyLevel> supplies) => supplies
         .Where(s => !s.IsReceptacle && s.Kind is SupplyKind.Toner or SupplyKind.Ink)
         .Select(s => new SupplyVM(s))
-        .OrderBy(s => s.Swatch switch { "#1F1F1F" => 0, "#00A3E0" => 1, "#D6007E" => 2, "#F2C200" => 3, _ => 4 })
+        .OrderBy(s => s.Swatch switch { "text" => 0, "#00A3E0" => 1, "#D6007E" => 2, "#F2C200" => 3, _ => 4 })
         .ToList();
 
     /// <summary>« Toner Jaune presque vide (8 %) » : le consommable le plus bas, s'il est à 15 % ou moins.</summary>

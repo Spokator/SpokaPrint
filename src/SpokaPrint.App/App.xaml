@@ -12,6 +12,7 @@
         <local:PercentToBrushConverter x:Key="PercentToBrush" />
         <local:OffsetIndexConverter x:Key="OffsetIndex" />
         <local:ColorStringToBrushConverter x:Key="ColorToBrush" />
+        <local:TranslateConverter x:Key="Translate" />
 
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
@@ -87,6 +88,7 @@
         <!-- Carte cliquable (accès à une tâche, imprimante trouvée) : bouton pleine largeur, contenu aligné à gauche. -->
         <Style x:Key="ActionCard" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Padding" Value="16,12" />

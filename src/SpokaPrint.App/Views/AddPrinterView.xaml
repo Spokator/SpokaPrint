@@ -63,36 +63,73 @@
             <!-- ============================================ ÉTAPE 1 : CHOISIR -->
             <ScrollViewer x:Name="StepChoose" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding WizardStep, Converter={StaticResource IndexToVisibility}, ConverterParameter=0}">
-                <StackPanel MaxWidth="980" HorizontalAlignment="Left" Margin="0,0,12,0">
-                    <!-- Recherche en cours (lancée automatiquement) -->
-                    <Border Style="{StaticResource Card}" Padding="24,22" Margin="0,0,0,12"
-                            Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Margin="0,0,12,0">
+                    <!-- En-tête : recherche en cours (lancée automatiquement) ou résultat ; « je connais son adresse » toujours visible -->
+                    <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,12">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" VerticalAlignment="Center" Content="Arrêter la recherche" Command="{Binding CancelCommand}" />
-                            <StackPanel>
-                                <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding SearchMessage, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
-                                <ProgressBar IsIndeterminate="{Binding IsSearching, Mode=OneWay}" Height="4" Width="320" HorizontalAlignment="Left" Margin="0,12,0,10"
-                                             AutomationProperties.Name="Recherche en cours" />
-                                <TextBlock Style="{StaticResource Hint}" Text="Cela prend en général moins d'une minute. Rien n'est modifié sur les imprimantes." />
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Padding="10,6" Margin="8,0,0,0" Command="{Binding ShowManualCommand}"
+                                        Visibility="{Binding ShowManual, Converter={StaticResource InverseBoolToVisibility}}"
+                                        AutomationProperties.Name="Je ne la trouve pas, ou je connais son adresse">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE765;" Margin="0,0,8,0" />
+                                        <TextBlock Text="Je connais son adresse" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Padding="10,6" Margin="8,0,0,0" Content="Arrêter la recherche" Command="{Binding WizardStopSearchCommand}"
+                                        Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                <Button Padding="10,6" Margin="8,0,0,0" Command="{Binding WizardSearchCommand}"
+                                        Visibility="{Binding IsSearching, Converter={StaticResource InverseBoolToVisibility}}"
+                                        ToolTip="Rechercher à nouveau (F5)" AutomationProperties.Name="Rechercher à nouveau les imprimantes du réseau">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE72C;" Margin="0,0,8,0" />
+                                        <TextBlock Text="Rechercher à nouveau" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" FontSize="24" Text="&#xE721;" Margin="0,0,14,0" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SearchMessage, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
+                                <ProgressBar IsIndeterminate="{Binding IsSearching, Mode=OneWay}" Height="4" Width="300" HorizontalAlignment="Left" Margin="0,10,0,8"
+                                             AutomationProperties.Name="Recherche en cours" Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Cela prend en général moins d'une minute. Rien n'est modifié sur les imprimantes."
+                                           Visibility="{Binding IsSearching, Converter={StaticResource BoolToVisibility}}" />
                                 <TextBlock Style="{StaticResource Hint}" Text="{Binding SearchNetworksLabel, Mode=OneWay}" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
 
-                    <!-- Résultat de la recherche -->
-                    <DockPanel Margin="0,0,0,10" Visibility="{Binding IsSearching, Converter={StaticResource InverseBoolToVisibility}}">
-                        <Button DockPanel.Dock="Right" Padding="10,5" VerticalAlignment="Center" Command="{Binding WizardSearchCommand}"
-                                ToolTip="Rechercher à nouveau (F5)" AutomationProperties.Name="Rechercher à nouveau les imprimantes du réseau">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE72C;" Margin="0,0,6,0" />
-                                <TextBlock Text="Rechercher à nouveau" />
-                            </StackPanel>
-                        </Button>
+                    <!-- Saisir l'adresse -->
+                    <Border x:Name="ManualCard" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding ShowManual, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
-                            <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SearchMessage, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
-                            <TextBlock Style="{StaticResource Hint}" Text="{Binding SearchNetworksLabel, Mode=OneWay}" />
+                            <TextBlock Style="{StaticResource SectionTitle}" Text="Saisir l'adresse de l'imprimante" />
+                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
+                                       Text="Adresse IP (par exemple 192.168.1.50) ou nom réseau de l'imprimante. Vous la trouverez sur sa page de configuration, souvent imprimable depuis son panneau de commande." />
+                            <DockPanel Margin="0,12,0,0">
+                                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Padding="16,6" Style="{DynamicResource AccentButtonStyle}"
+                                        Command="{Binding IdentifyManualCommand}" Content="Rechercher cette imprimante" />
+                                <TextBox x:Name="ManualBox" Text="{Binding ManualTarget, UpdateSourceTrigger=PropertyChanged}"
+                                         AutomationProperties.Name="Adresse IP ou nom de l'imprimante">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Return" Command="{Binding IdentifyManualCommand}" />
+                                    </TextBox.InputBindings>
+                                </TextBox>
+                            </DockPanel>
+                            <Border Style="{StaticResource InfoBarError}" Margin="0,10,0,0"
+                                    Visibility="{Binding ManualError, Converter={StaticResource EmptyToVisibility}, ConverterParameter=invert}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE783;" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                    <TextBlock TextWrapping="Wrap" Text="{Binding ManualError, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
-                    </DockPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource InfoBarWarning}" Margin="0,0,0,12" Visibility="{Binding ShowFoundEmpty, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="Votre imprimante est peut-être éteinte, en veille profonde ou sur un autre réseau. Vérifiez qu'elle est allumée, puis cliquez sur « Rechercher à nouveau », ou saisissez son adresse ci-dessus." />
+                    </Border>
 
                     <ItemsControl ItemsSource="{Binding FoundPrinters}" Focusable="False" AutomationProperties.Name="Imprimantes trouvées">
                         <ItemsControl.ItemsPanel>
@@ -122,53 +159,14 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-
-                    <Border Style="{StaticResource InfoBarWarning}" Margin="0,0,0,12" Visibility="{Binding ShowFoundEmpty, Converter={StaticResource BoolToVisibility}}">
-                        <TextBlock TextWrapping="Wrap"
-                                   Text="Votre imprimante est peut-être éteinte, en veille profonde ou sur un autre réseau. Vérifiez qu'elle est allumée, puis cliquez sur « Rechercher à nouveau », ou saisissez son adresse ci-dessous." />
-                    </Border>
-
-                    <!-- Je ne la trouve pas / je connais son adresse -->
-                    <Button Style="{StaticResource ActionCard}" Margin="0,4,8,8" Padding="16,12" Command="{Binding ShowManualCommand}"
-                            Visibility="{Binding ShowManual, Converter={StaticResource InverseBoolToVisibility}}"
-                            AutomationProperties.Name="Je ne la trouve pas, ou je connais son adresse">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" FontSize="22" Text="&#xE765;" Margin="0,0,14,0" />
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" FontSize="12" Text="&#xE76C;" Margin="10,0,0,0" />
-                            <StackPanel>
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="Je ne la trouve pas / je connais son adresse" />
-                                <TextBlock Style="{StaticResource Hint}" Text="Saisissez l'adresse IP ou le nom réseau de l'imprimante." />
-                            </StackPanel>
-                        </DockPanel>
-                    </Button>
-                    <Border Style="{StaticResource Card}" Margin="0,4,8,8" Visibility="{Binding ShowManual, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Saisir l'adresse de l'imprimante" />
-                            <TextBlock Style="{StaticResource Hint}" FontSize="13"
-                                       Text="Adresse IP (par exemple 192.168.1.50) ou nom réseau de l'imprimante. Vous la trouverez sur sa page de configuration, souvent imprimable depuis son panneau de commande." />
-                            <DockPanel Margin="0,12,0,0">
-                                <Button DockPanel.Dock="Right" Margin="8,0,0,0" Padding="16,6" Style="{DynamicResource AccentButtonStyle}"
-                                        Command="{Binding IdentifyManualCommand}" Content="Rechercher cette imprimante" />
-                                <TextBox x:Name="ManualBox" Text="{Binding ManualTarget, UpdateSourceTrigger=PropertyChanged}"
-                                         AutomationProperties.Name="Adresse IP ou nom de l'imprimante">
-                                    <TextBox.InputBindings>
-                                        <KeyBinding Key="Return" Command="{Binding IdentifyManualCommand}" />
-                                    </TextBox.InputBindings>
-                                </TextBox>
-                            </DockPanel>
-                            <Border Style="{StaticResource InfoBarError}" Margin="0,10,0,0"
-                                    Visibility="{Binding ManualError, Converter={StaticResource EmptyToVisibility}, ConverterParameter=invert}">
-                                <TextBlock TextWrapping="Wrap" Text="{Binding ManualError, Mode=OneWay}" AutomationProperties.LiveSetting="Assertive" />
-                            </Border>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
             </ScrollViewer>
 
             <!-- ============================================ ÉTAPE 2 : VÉRIFIER -->
             <ScrollViewer x:Name="StepConfirm" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding WizardStep, Converter={StaticResource IndexToVisibility}, ConverterParameter=1}">
-                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,12,0">
+                <Grid Margin="0,0,12,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /><ColumnDefinition Width="0" /></Grid.ColumnDefinitions>
+                <StackPanel>
                     <Border Style="{StaticResource Card}" Padding="24,22" Visibility="{Binding IsPreparing, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding PrepareMessage, Mode=OneWay}" AutomationProperties.LiveSetting="Polite" />
@@ -228,7 +226,13 @@
                                     <TextBlock Grid.Row="1" Grid.Column="1" TextWrapping="Wrap" Margin="0,2" Text="{Binding ConnectionSummary, Mode=OneWay}" />
                                 </Grid>
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Autre pilote vérifié" />
-                                <ComboBox ItemsSource="{Binding DriverOptions}" SelectedItem="{Binding SelectedDriverOption}" AutomationProperties.Name="Pilote" />
+                                <ComboBox ItemsSource="{Binding DriverOptions}" SelectedItem="{Binding SelectedDriverOption}" AutomationProperties.Name="Pilote">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock><Run Text="{Binding Label, Mode=OneWay}" /><Run Text=" — " /><Run Text="{Binding KindLabel, Mode=OneWay, Converter={StaticResource Translate}}" /></TextBlock>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Mode de connexion" />
                                 <ComboBox ItemsSource="{Binding ConnectionModes}" SelectedIndex="{Binding AddMode}" AutomationProperties.Name="Mode de connexion" />
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Emplacement (facultatif)" />
@@ -262,12 +266,14 @@
                         </DockPanel>
                     </Border>
                 </StackPanel>
+                </Grid>
             </ScrollViewer>
 
             <!-- ============================================ ÉTAPE 3 : INSTALLER -->
             <ScrollViewer x:Name="StepInstall" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding WizardStep, Converter={StaticResource IndexToVisibility}, ConverterParameter=2}">
-                <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,12,0">
+                <Grid Margin="0,0,12,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="860" /><ColumnDefinition Width="0" /></Grid.ColumnDefinitions>
+                <StackPanel>
                     <Border Style="{StaticResource Card}" Padding="24,22" Visibility="{Binding IsInstalling, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding InstallTitle, Mode=OneWay}" />
@@ -299,6 +305,7 @@
                         </DockPanel>
                     </Border>
                 </StackPanel>
+                </Grid>
             </ScrollViewer>
         </Grid>
 

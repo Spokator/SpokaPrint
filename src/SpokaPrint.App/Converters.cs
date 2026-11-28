@@ -60,11 +60,12 @@ public sealed class OffsetIndexConverter : IValueConverter
         value is int index && index >= 0 ? index + Parse(parameter).Offset : Binding.DoNothing;
 }
 
-/// <summary>Couleur « #RRGGBB » → pinceau (pastilles de toner) ; sans couleur : couleur d'accent.</summary>
+/// <summary>Couleur « #RRGGBB » → pinceau (pastilles de toner) ; « text » : couleur du texte du thème ; sans couleur : accent.</summary>
 public sealed class ColorStringToBrushConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
+        if (value is "text") return Application.Current.TryFindResource("TextFillColorPrimaryBrush") as Brush ?? SystemColors.WindowTextBrush;
         if (value is string s && ColorConverter.ConvertFromString(s) is Color c) return new SolidColorBrush(c);
         return Application.Current.TryFindResource("AccentFillColorDefaultBrush") as Brush ?? SystemColors.HighlightBrush;
     }
@@ -79,5 +80,13 @@ public sealed class PercentToBrushConverter : IValueConverter
         var key = value is int p ? p <= 10 ? "SystemFillColorCriticalBrush" : p <= 25 ? "SystemFillColorCautionBrush" : "AccentFillColorDefaultBrush" : "AccentFillColorDefaultBrush";
         return Application.Current.TryFindResource(key) as Brush ?? SystemColors.HighlightBrush;
     }
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>Texte français venu du moteur (libellé) → langue de l'interface.</summary>
+public sealed class TranslateConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
+        value is string s ? SpokaPrint.App.Localization.Loc.T(s) : value;
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

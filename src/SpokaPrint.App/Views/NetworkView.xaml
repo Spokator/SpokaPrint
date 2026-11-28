@@ -98,7 +98,7 @@
                     <DataGridTemplateColumn Header="Toner" Width="1.2*" MinWidth="170" SortMemberPath="Lowest">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate DataType="{x:Type vm:DiscoveredRow}">
-                                <ItemsControl ItemsSource="{Binding Colorants}" Focusable="False" VerticalAlignment="Center" Margin="4,0"
+                                <ItemsControl ItemsSource="{Binding Colorants}" Focusable="False" VerticalAlignment="Top" Margin="4,1,4,0"
                                               AutomationProperties.Name="{Binding SuppliesAutomationName}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>

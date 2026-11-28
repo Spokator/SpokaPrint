@@ -24,6 +24,7 @@ public sealed partial class MainViewModel
     public string[] ConnectionModes { get; } = new[] { "Automatique (recommandé)", "Port TCP/IP (pilote du constructeur)", "IPP (pilote universel de Windows)" }.Select(Loc.T).ToArray();
 
     private bool _wizardOpening;
+    private CancellationTokenSource? _demoSearchCts;
     private InstallPlan? _plan;
     private DiscoveredPrinter? _wizardPrinter;
 
@@ -32,7 +33,8 @@ public sealed partial class MainViewModel
         foreach (var (n, title) in new[] { (1, "Choisir l'imprimante"), (2, "Vérifier"), (3, "Installer") })
             WizardSteps.Add(new WizardStepVM(n, Loc.T(title)));
         AddPrinterCommand = new RelayCommand(() => { if (SelectedPage == AddPage) StartWizard(); else SelectedPage = AddPage; });
-        WizardSearchCommand = new RelayCommand(WizardSearchAsync, () => !IsBusy);
+        WizardSearchCommand = new RelayCommand(WizardSearchAsync, () => !IsBusy && !IsSearching);
+        WizardStopSearchCommand = new RelayCommand(() => { _demoSearchCts?.Cancel(); _cts?.Cancel(); }, () => IsSearching);
         ChooseFoundCommand = new RelayCommand(p => p is FoundPrinterVM f ? PrepareAsync(f.Printer.ToDiscovered()) : Task.CompletedTask, p => !IsBusy && p is FoundPrinterVM);
         ShowManualCommand = new RelayCommand(() => { ShowManual = true; ManualFocusRequested?.Invoke(); });
         IdentifyManualCommand = new RelayCommand(IdentifyManualAsync, () => ManualTarget.Trim().Length > 0 && !IsPreparing);
@@ -46,6 +48,7 @@ public sealed partial class MainViewModel
 
     public RelayCommand AddPrinterCommand { get; private set; } = null!;
     public RelayCommand WizardSearchCommand { get; private set; } = null!;
+    public RelayCommand WizardStopSearchCommand { get; private set; } = null!;
     public RelayCommand ChooseFoundCommand { get; private set; } = null!;
     public RelayCommand ShowManualCommand { get; private set; } = null!;
     public RelayCommand IdentifyManualCommand { get; private set; } = null!;
@@ -125,7 +128,12 @@ public sealed partial class MainViewModel
         {
             if (IsDemo)
             {
-                await Task.Delay(App.IsScreenshotMode ? 1500 : 1200);
+                using (_demoSearchCts = new CancellationTokenSource())
+                {
+                    try { await Task.Delay(App.IsScreenshotMode ? 1500 : 1200, _demoSearchCts.Token); }
+                    catch (OperationCanceledException) { SearchMessage = Loc.T("Recherche arrêtée. Relancez-la, ou indiquez l'adresse de l'imprimante."); return; }
+                    finally { _demoSearchCts = null; }
+                }
                 LoadFound(LastDiscovery?.Printers ?? new());
                 return;
             }
@@ -184,6 +192,7 @@ public sealed partial class MainViewModel
     /// <summary>Arrête une recherche en cours (l'utilisateur a choisi de saisir l'adresse).</summary>
     private async Task StopSearchAsync()
     {
+        _demoSearchCts?.Cancel();
         if (!IsBusy) return;
         _cts?.Cancel();
         for (var i = 0; i < 50 && IsBusy; i++) await Task.Delay(100);
@@ -506,7 +515,11 @@ public sealed partial class MainViewModel
         {
             var installedName = result.PrinterName ?? name;
             InstallTitle = Loc.F("L'imprimante « {0} » est prête.", installedName);
-            var lines = new List<string> { Loc.F("Vous pouvez imprimer dessus depuis n'importe quelle application ({0}).", printer.DisplayName) };
+            var lines = new List<string>
+            {
+                Loc.F("Vous pouvez imprimer dessus depuis n'importe quelle application ({0}).", printer.DisplayName),
+                Loc.T("Elle apparaît aussi dans « Mes imprimantes », sur l'accueil."),
+            };
             if (AddDefault) lines.Add(Loc.T("C'est maintenant votre imprimante par défaut."));
             if (AddTestPage)
                 lines.Add(testPageOk
