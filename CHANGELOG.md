@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 1.1.0 — 28/11/2026
 
 Refonte de l'interface **par tâches** : ajouter une imprimante devient évident, les outils du parc restent à un clic.
 
