@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 1.0.1 — 28/11/2026
+
+Version de sécurité : SpokaPrint passe sur le moteur **SpokaPilote 4.0.2**, issu d'une revue de sécurité indépendante (fichiers des comptes administrateurs reconnus, configuration jamais écartée en silence).
+
+- Dossier de données `%ProgramData%\SpokaPrint` protégé quand SpokaPrint tourne en administrateur : modifiable par les
+  seuls administrateurs, téléchargements et extractions dans un dossier de travail privé, éléments déposés par un autre
+  compte refusés.
+- Éditeurs de pilotes approuvés : correspondance exacte du nom du certificat, forme juridique comprise.
+- Lignes de commande des constructeurs vérifiées et lancées sans interpréteur de commandes ; entrée du Microsoft Update
+  Catalog confirmée directement chez Microsoft et version du pilote extrait contrôlée.
+- Mise à jour automatique : empreinte publiée obligatoire, adresse GitHub exacte, fichier revérifié avant son lancement.
+
 ## 1.0.0 — 27/11/2026
 
 Première version de **SpokaPrint**, issue du module d'imprimantes de SpokaPilote et dédiée au déploiement

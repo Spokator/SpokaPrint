@@ -20,6 +20,9 @@ internal static partial class Program
     {
         // Identité de SpokaPrint avant tout accès aux données, au journal ou au réseau.
         SpokaPrintProduct.Initialize();
+        // Moteur 4.0.1 : en administrateur, %ProgramData%\SpokaPrint n'est modifiable que par les administrateurs (dossiers
+        // de travail privés, éléments déposés par d'autres comptes refusés). Sans effet hors élévation.
+        DataProtection.OnStartup();
         Console.OutputEncoding = Encoding.UTF8;
         var a = new Args(args, KnownFlags);
         Log.MinimumLevel = a.Flag("verbose") ? CoreLogLevel.Debug : CoreLogLevel.Info;

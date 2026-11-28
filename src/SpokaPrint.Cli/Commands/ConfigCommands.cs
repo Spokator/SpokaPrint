@@ -92,7 +92,7 @@ internal static partial class Program
         if (!ConfirmOrYes(a, "Télécharger et installer cette version ?")) return ExitCodes.Ok;
         var file = await UpdateChecker.DownloadAsync(update, new Progress<double>(p => { }), ct);
         WriteLine($"Installeur vérifié (taille, SHA-256) : {file}", ConsoleColor.Green);
-        UpdateChecker.LaunchInstaller(file, relaunch: false);
+        UpdateChecker.LaunchInstaller(update, file, relaunch: false);
         WriteLine("Installation lancée en arrière-plan.", ConsoleColor.Green);
         return ExitCodes.Ok;
     }

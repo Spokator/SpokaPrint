@@ -23,6 +23,8 @@ public partial class App : Application
     {
         // Identité de SpokaPrint avant tout accès aux données, au journal ou au réseau.
         SpokaPrintProduct.Initialize();
+        // Moteur 4.0.1 : dossier de données protégé quand l'interface est lancée en administrateur.
+        if (!IsScreenshotMode) DataProtection.OnStartup();
         var prefs = UiPreferences.Load();
         Localization.Loc.Initialize(Argument("--lang") ?? prefs.Language);
         ApplyTheme(Argument("--theme") ?? prefs.Theme);

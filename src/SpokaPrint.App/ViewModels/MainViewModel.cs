@@ -224,7 +224,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var file = await UpdateChecker.DownloadAsync(update, null, ct);
             Status = Loc.T("Installation de la mise à jour...");
-            UpdateChecker.LaunchInstaller(file, relaunch: true);
+            UpdateChecker.LaunchInstaller(update, file, relaunch: true);
         });
     }
 }
