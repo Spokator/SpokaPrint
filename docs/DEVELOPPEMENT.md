@@ -56,9 +56,16 @@ Mode capture de l'interface (contrôle visuel, utilisé par `publish.ps1`) :
 SpokaPrint.App.exe --screenshot <dossier> [--lang fr|en] [--theme light|dark] [--demo]
 ```
 
-Une image PNG par page et par onglet (9), puis fermeture ; code de sortie `3` si l'interface rencontre une erreur. En
-anglais, `missing-translations.txt` liste les textes sans traduction. `--demo` affiche des données fictives (adresses
-de documentation 192.0.2.0/24) : aucune découverte, aucune modification du poste.
+Une image PNG par page et par section (11 : accueil, assistant, imprimantes du réseau, déploiement en 4 vues,
+paramètres en 3 vues), puis fermeture ; code de sortie `3` si l'interface rencontre une erreur. Sans `--demo`, aucune
+recherche sur le réseau n'est lancée. Avec `--demo` (données fictives, adresses de documentation 192.0.2.0/24 ; aucune
+recherche, aucune modification du poste, même en administrateur), les étapes de l'assistant « Ajouter une imprimante »
+sont aussi capturées (16 vues : recherche, imprimantes trouvées, adresse inconnue, vérifier, détails techniques,
+installation simulée, résultat). En anglais, `missing-translations.txt` liste les textes sans traduction.
+
+Organisation de l'interface : `MainWindow.xaml` (navigation par tâches, barre d'état) et une vue par page dans
+`src/SpokaPrint.App/Views` ; un fichier `MainViewModel.*.cs` par page. Les textes d'un modèle de données (`DataTemplate`)
+se traduisent avec `{l:Tr 'texte'}` (ils ne sont pas dans l'arbre parcouru par `Loc.Translate`).
 
 ## Installeurs et publication
 

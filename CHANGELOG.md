@@ -1,5 +1,25 @@
 # Journal des versions
 
+## Non publié
+
+Refonte de l'interface **par tâches** : ajouter une imprimante devient évident, les outils du parc restent à un clic.
+
+- **Accueil « Que voulez-vous faire ? »** : grande action *Ajouter une imprimante* ; *Mes imprimantes* en cartes (état en
+  mots simples, imprimante par défaut, niveaux de toner connus, page de test, *Par défaut*, *Retirer…* confirmé) ;
+  imprimantes virtuelles repliées ; accès aux outils du parc.
+- **Assistant « Ajouter une imprimante »** en 3 étapes : recherche sur le réseau dès l'ouverture, cartes des imprimantes
+  trouvées (« Déjà installée »), *Je connais son adresse* ; nom proposé (modèle et emplacement), *par défaut*, page de
+  test ; pilote vérifié choisi automatiquement (détails techniques repliés) ; résultat clair et quoi faire en cas
+  d'échec. Sans droits, SpokaPrint se relance en administrateur et reprend l'assistant.
+- **Navigation** : Accueil · Ajouter une imprimante · *Parc informatique* (Imprimantes du réseau, Déployer sur plusieurs
+  postes) · Paramètres ; plus d'onglets cachés. Le déploiement tient en une page (préparer avec départ guidé, vérifier
+  et appliquer, automatiser) ; informations sur le poste, liste détaillée, export et nettoyage des pilotes et ports sont
+  dans les Paramètres.
+- Vocabulaire simple partout (« imprimante installée », « connexion réseau », profil expliqué), chaque page dit à quoi
+  elle sert, listes vides et erreurs disent quoi faire ; traduction anglaise complète.
+- Mode démonstration : imprimantes du poste fictives, aucune action ne modifie le poste. Mode capture : étapes de
+  l'assistant capturées avec `--demo`.
+
 ## 1.0.1 — 28/11/2026
 
 Version de sécurité : SpokaPrint passe sur le moteur **SpokaPilote 4.0.2**, issu d'une revue de sécurité indépendante (fichiers des comptes administrateurs reconnus, configuration jamais écartée en silence).
