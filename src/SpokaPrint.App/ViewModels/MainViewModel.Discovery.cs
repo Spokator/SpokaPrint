@@ -8,7 +8,10 @@ using SpokaPrint.Engine.Export;
 
 namespace SpokaPrint.App.ViewModels;
 
-/// <summary>Page « Découverte » : balayage en lecture seule, filtres, export, passage à l'installation ou au profil.</summary>
+/// <summary>
+/// Page « Imprimantes du réseau » (inventaire pour le service informatique) : recherche en lecture seule, niveaux de
+/// toner et compteurs, filtres, export, installation sur ce poste ou ajout à un profil de déploiement.
+/// </summary>
 public sealed partial class MainViewModel
 {
     public ObservableCollection<DiscoveredRow> Discovered { get; } = new();
@@ -41,8 +44,8 @@ public sealed partial class MainViewModel
     public string Ranges { get => _ranges; set => Set(ref _ranges, value); }
     public string LocalNetworksLabel { get; private set; } = "";
     public string RangesWatermark => LocalNetworksLabel.Length > 0
-        ? Loc.F("Vide : réseaux de ce poste ({0}). Exemples : 10.1.0.0/24, 10.2.0.10-80, imp-lyon.corp.local", LocalNetworksLabel)
-        : Loc.T("Exemples : 10.1.0.0/24, 10.2.0.10-80, imp-lyon.corp.local");
+        ? Loc.F("Laissez vide pour le réseau de ce poste ({0}). Autre site : 10.2.0.0/24, 10.2.0.10-80, imp-lyon.corp.local", LocalNetworksLabel)
+        : Loc.T("Plages à parcourir. Exemples : 10.2.0.0/24, 10.2.0.10-80, imp-lyon.corp.local");
 
     public bool ReadStatus { get => PrintSettings.ReadStatusDuringDiscovery; set { PrintSettings.ReadStatusDuringDiscovery = value; OnPropertyChanged(); } }
 
@@ -93,13 +96,13 @@ public sealed partial class MainViewModel
         if (plan.Count == 0) { Status = Loc.T("Aucune adresse à balayer : indiquez une plage."); return; }
         if (Ranges.Trim().Length > 0) { PrintSettings.RememberRange(Ranges.Trim()); PrintSettings.Save(); }
 
-        await RunBusyAsync(Loc.F("Découverte de {0} adresse(s)...", plan.Count), async ct =>
+        await RunBusyAsync(Loc.F("Recherche des imprimantes sur {0} adresse(s)...", plan.Count), async ct =>
         {
             var result = await NetworkScanner.ScanAsync(plan, PrintSettings, StatusProgress(), ct);
             result.SaveAsLast();
             ShowDiscovery(result);
             Status = result.Printers.Count == 0
-                ? Loc.T("Aucune imprimante trouvée. Indiquez une plage si les imprimantes sont sur un autre réseau.")
+                ? Loc.T("Aucune imprimante trouvée. Si elles sont sur un autre réseau, indiquez ses plages d'adresses.")
                 : Loc.F("{0} imprimante(s) trouvée(s) en {1:0} s.", result.Printers.Count, result.Duration.TotalSeconds);
         });
     }
@@ -117,6 +120,8 @@ public sealed partial class MainViewModel
         OnPropertyChanged(nameof(SelectedManufacturer));
         SelectedDiscovered = Discovered.FirstOrDefault();
         RefreshDiscoveryView();
+        // Niveaux de toner des cartes « Mes imprimantes ».
+        if (LocalInventory is not null) ShowInventory(LocalInventory);
     }
 
     /// <summary>Export des imprimantes affichées : CSV (tableur) ou JSON (profil, outils), selon le type choisi.</summary>
@@ -141,24 +146,24 @@ public sealed partial class MainViewModel
         return Task.CompletedTask;
     }
 
-    /// <summary>Passe à « Ajouter une imprimante » avec l'imprimante sélectionnée.</summary>
+    /// <summary>Ouvre l'assistant « Ajouter une imprimante » directement à l'étape « Vérifier » pour l'imprimante sélectionnée.</summary>
     private Task InstallSelectedDiscovered()
     {
         if (SelectedDiscovered is not { } row) return Task.CompletedTask;
-        AddTarget = row.Printer.Address;
-        AddName = row.Printer.InstalledAs ?? "";
-        AddLocation = row.Printer.Location ?? "";
-        SelectedPage = LocalPage;
-        LocalTab = 1;
-        return IdentifyAsync();
+        _wizardOpening = true;
+        try { SelectedPage = AddPage; }
+        finally { _wizardOpening = false; }
+        // « Retour » ramène à la liste des imprimantes déjà trouvées, sans nouvelle recherche.
+        LoadFound(Discovered.Select(d => d.Printer));
+        SearchDone = true;
+        return PrepareAsync(row.Printer.ToDiscovered());
     }
 
     private Task AddDiscoveredToProfile()
     {
         var rows = SelectedDiscoveredRows.Count > 0 ? SelectedDiscoveredRows : DiscoveredView.Cast<DiscoveredRow>().ToList();
         var (added, skipped) = AddToProfile(rows.Select(r => r.Printer));
-        SelectedPage = ProfilesPage;
-        ProfileTab = 0;
+        ShowSection(DeployPage, "DeployPrepare");
         Status = Loc.F("{0} imprimante(s) ajoutée(s) au profil ({1} déjà présente(s)).", added, skipped);
         return Task.CompletedTask;
     }
@@ -182,7 +187,7 @@ public sealed partial class MainViewModel
             {
                 P("192.0.2.21", "KYOCERA", "TASKalfa 3253ci", "R4P0Z01234", "00:17:C8:2A:11:21", "Paris — RDC, accueil", 184_233, "Paris - Accueil",
                     ("Black Toner", SupplyKind.Toner, 64), ("Cyan Toner", SupplyKind.Toner, 41), ("Magenta Toner", SupplyKind.Toner, 37), ("Yellow Toner", SupplyKind.Toner, 8), ("Waste Toner Box", SupplyKind.WasteToner, 70)),
-                P("192.0.2.22", "HP", "HP LaserJet Enterprise M507", "PHBQK01234", "3C:52:82:4D:20:22", "Paris — 1er étage, compta", 52_910, null,
+                P("192.0.2.22", "HP", "HP LaserJet Enterprise M507", "PHBQK01234", "3C:52:82:4D:20:22", "Paris — 1er étage, compta", 52_910, "Paris - Compta",
                     ("Black Cartridge HP 89A", SupplyKind.Toner, 22)),
                 P("192.0.2.30", "Xerox", "Xerox VersaLink C405", "3390012345", "9C:93:4E:61:0A:30", "Paris — 2e étage", 98_402, null,
                     ("Black Toner", SupplyKind.Toner, 78), ("Cyan Toner", SupplyKind.Toner, 55), ("Magenta Toner", SupplyKind.Toner, 60), ("Yellow Toner", SupplyKind.Toner, 52), ("Drum", SupplyKind.Drum, 31)),

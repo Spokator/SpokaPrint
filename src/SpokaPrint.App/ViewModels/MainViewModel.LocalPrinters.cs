@@ -2,16 +2,25 @@ using System.Collections.ObjectModel;
 using Microsoft.Win32;
 using SpokaPilote.Core.Printers;
 using SpokaPrint.App.Localization;
+using SpokaPrint.Engine.Discovery;
 using SpokaPrint.Engine.Export;
 using SpokaPrint.Engine.Install;
 using SpokaPrint.Engine.Inventory;
 
 namespace SpokaPrint.App.ViewModels;
 
-/// <summary>Page « Imprimantes de ce poste » : files d'impression, ajout d'une imprimante, pilotes et ports.</summary>
+/// <summary>
+/// Imprimantes installées sur ce poste : cartes « Mes imprimantes » de l'accueil (page de test, imprimante par défaut,
+/// retrait), liste détaillée et export (Paramètres → Informations sur ce poste), nettoyage des pilotes et ports.
+/// </summary>
 public sealed partial class MainViewModel
 {
+    /// <summary>Toutes les imprimantes du poste (liste détaillée des Paramètres).</summary>
     public ObservableCollection<QueueRow> Queues { get; } = new();
+    /// <summary>Imprimantes réseau, partagées ou branchées sur le poste (cartes de l'accueil).</summary>
+    public ObservableCollection<QueueRow> MyPrinters { get; } = new();
+    /// <summary>Imprimantes virtuelles (PDF, XPS, OneNote, Fax…), repliées sous les cartes.</summary>
+    public ObservableCollection<QueueRow> OtherPrinters { get; } = new();
     public ObservableCollection<DriverRow> Drivers { get; } = new();
     public ObservableCollection<PortRow> Ports { get; } = new();
     public LocalInventorySnapshot? LocalInventory { get; private set; }
@@ -19,73 +28,130 @@ public sealed partial class MainViewModel
     private void InitializeLocalPrinters()
     {
         RefreshLocalCommand = new RelayCommand(RefreshLocalAsync, () => !IsBusy);
-        RemoveQueueCommand = new RelayCommand(RemoveQueueAsync, () => !IsBusy && SelectedQueue is { IsManaged: true });
-        TestPageCommand = new RelayCommand(TestPageAsync, () => !IsBusy && SelectedQueue is not null);
+        RemovePrinterCommand = new RelayCommand(p => RemovePrinterAsync(p as QueueRow), p => !IsBusy && p is QueueRow { IsManaged: true });
+        TestPageCommand = new RelayCommand(p => TestPageAsync(p as QueueRow), p => !IsBusy && p is QueueRow);
+        SetDefaultCommand = new RelayCommand(p => SetDefaultAsync(p as QueueRow), p => !IsBusy && p is QueueRow { IsDefault: false });
         ExportLocalCsvCommand = new RelayCommand(() => ExportLocal(csv: true), () => LocalInventory is not null);
         ExportLocalJsonCommand = new RelayCommand(() => ExportLocal(csv: false), () => LocalInventory is not null);
-        IdentifyCommand = new RelayCommand(IdentifyAsync, () => !IsBusy && AddTarget.Trim().Length > 0);
-        VerifyDriverCommand = new RelayCommand(VerifyDriverAsync, () => !IsBusy && _plan?.Driver is not null);
-        InstallPrinterCommand = new RelayCommand(InstallPrinterAsync, () => !IsBusy && _plan?.Printer is not null && SelectedDriverOption is not null && AddName.Trim().Length > 0);
         CleanupCommand = new RelayCommand(CleanupAsync, () => !IsBusy && CleanupPlan is { IsEmpty: false });
     }
 
-    private int _localTab;
-    public int LocalTab { get => _localTab; set => Set(ref _localTab, value); }
-
-    private QueueRow? _selectedQueue;
-    public QueueRow? SelectedQueue { get => _selectedQueue; set => Set(ref _selectedQueue, value); }
-
     public RelayCommand RefreshLocalCommand { get; private set; } = null!;
-    public RelayCommand RemoveQueueCommand { get; private set; } = null!;
+    public RelayCommand RemovePrinterCommand { get; private set; } = null!;
     public RelayCommand TestPageCommand { get; private set; } = null!;
+    public RelayCommand SetDefaultCommand { get; private set; } = null!;
     public RelayCommand ExportLocalCsvCommand { get; private set; } = null!;
     public RelayCommand ExportLocalJsonCommand { get; private set; } = null!;
 
     private string _localSummary = "";
     public string LocalSummary { get => _localSummary; private set => Set(ref _localSummary, value); }
 
-    /// <summary>Relit les files, pilotes et ports (WMI, lecture seule).</summary>
+    public bool HasMyPrinters => MyPrinters.Count > 0;
+    public string MyPrintersSummary => LocalInventory is null ? Loc.T("Lecture des imprimantes de ce poste…")
+        : MyPrinters.Count == 0 ? Loc.T("Aucune imprimante installée pour l'instant.")
+        : Loc.F("{0} imprimante(s) installée(s) sur ce poste.", MyPrinters.Count);
+    public string OtherPrintersHeader => Loc.F("Imprimantes virtuelles de Windows (PDF, OneNote…) : {0}", OtherPrinters.Count);
+
+    /// <summary>Relit les imprimantes, pilotes et ports (WMI, lecture seule ; données fictives en démonstration).</summary>
     public async Task RefreshLocalAsync()
     {
-        var snapshot = await Task.Run(SpokaPrint.Engine.Inventory.LocalInventory.Read);
+        var snapshot = IsDemo ? _demoInventory ??= DemoInventory() : await Task.Run(SpokaPrint.Engine.Inventory.LocalInventory.Read);
+        ShowInventory(snapshot);
+    }
+
+    private void ShowInventory(LocalInventorySnapshot snapshot)
+    {
         LocalInventory = snapshot;
         Queues.Clear();
-        foreach (var q in snapshot.Queues) Queues.Add(new QueueRow(q));
+        MyPrinters.Clear();
+        OtherPrinters.Clear();
+        foreach (var q in snapshot.Queues)
+        {
+            var seen = FindOnNetwork(q.Printer);
+            var row = new QueueRow(q, seen, seen is null ? null : LastDiscovery?.StartedAt);
+            Queues.Add(row);
+            (row.IsVirtual ? OtherPrinters : MyPrinters).Add(row);
+        }
         Drivers.Clear();
         foreach (var d in snapshot.Drivers.OrderByDescending(d => d.IsUnused && !d.IsInbox).ThenBy(d => d.IsInbox)) Drivers.Add(new DriverRow(d));
         Ports.Clear();
         foreach (var p in snapshot.Ports) Ports.Add(new PortRow(p));
         CleanupPlan = SpokaPrint.Engine.Inventory.CleanupPlan.From(snapshot);
-        LocalSummary = Loc.F("{0} file(s) d'impression, {1} pilote(s), {2} port(s) TCP/IP — {3:T}", snapshot.Queues.Count, snapshot.Drivers.Count, snapshot.Ports.Count, snapshot.Date);
+        LocalSummary = Loc.F("{0} imprimante(s), {1} pilote(s), {2} connexion(s) réseau (ports TCP/IP) — lu à {3:T}", snapshot.Queues.Count, snapshot.Drivers.Count, snapshot.Ports.Count, snapshot.Date);
         OnPropertyChanged(nameof(LocalInventory));
+        OnPropertyChanged(nameof(HasMyPrinters));
+        OnPropertyChanged(nameof(MyPrintersSummary));
+        OnPropertyChanged(nameof(OtherPrintersHeader));
         UpdateHomeTiles();
     }
 
-    private async Task RemoveQueueAsync()
+    /// <summary>Imprimante du réseau (dernière recherche) vers laquelle pointe cette imprimante : niveaux de toner.</summary>
+    private NetworkPrinter? FindOnNetwork(InstalledPrinter p)
     {
-        if (SelectedQueue is not { } q) return;
-        if (!EnsureAdmin("Le retrait d'une imprimante")) return;
+        if (LastDiscovery is null || !p.IsNetwork) return null;
+        var host = p.Host ?? "";
+        return LastDiscovery.Printers.FirstOrDefault(n =>
+            string.Equals(n.InstalledAs, p.Name, StringComparison.OrdinalIgnoreCase) ||
+            (host.Length > 0 && (string.Equals(n.Address, host, StringComparison.OrdinalIgnoreCase) || string.Equals(n.HostName, host, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private async Task RemovePrinterAsync(QueueRow? q)
+    {
+        if (q is null || !q.IsManaged) return;
         var inventory = LocalInventory!.Raw;
-        var port = q.Queue.Printer.PortKind == InstalledPortKind.TcpIp && inventory.IsPortUnused(q.Queue.Printer.PortName, q.Name)
-            ? Loc.F("\n\nLe port « {0} » sera aussi retiré (aucune autre imprimante ne l'utilise). Le pilote reste installé.", q.Queue.Printer.PortName)
-            : Loc.T("\n\nLe pilote reste installé.");
-        if (!Confirm(Loc.F("Retirer l'imprimante « {0} » ({1}) ?", q.Name, q.Target) + port + (q.IsDefault ? Loc.T("\n\nC'est l'imprimante par défaut.") : ""), System.Windows.MessageBoxImage.Warning)) return;
+        var details = q.Queue.Printer.PortKind == InstalledPortKind.TcpIp && inventory.IsPortUnused(q.Queue.Printer.PortName, q.Name)
+            ? Loc.T("Sa connexion réseau (port TCP/IP) est aussi retirée ; le pilote reste installé.")
+            : Loc.T("Le pilote reste installé.");
+        if (!Confirm(Loc.F("Retirer l'imprimante « {0} » de ce poste ?", q.Name) + "\n\n" +
+                     (q.IsDefault ? Loc.T("C'est l'imprimante par défaut : Windows en choisira une autre.") + "\n\n" : "") +
+                     Loc.T("Vous pourrez la réinstaller à tout moment avec « Ajouter une imprimante ».") + "\n(" + details + ")",
+                System.Windows.MessageBoxImage.Warning)) return;
+        if (IsDemo)
+        {
+            _demoInventory!.Queues.RemoveAll(x => x.Name == q.Name);
+            ShowInventory(_demoInventory);
+            Status = Loc.F("« {0} » a été retirée.", q.Name) + " " + DemoNotice;
+            return;
+        }
+        if (!EnsureAdmin("Le retrait d'une imprimante")) return;
         await RunBusyAsync(Loc.F("Retrait de « {0} »...", q.Name), async ct =>
         {
-            var (_, message) = await PrinterProfileDeployer.RemoveAsync(q.Name, ct);
-            Status = message;
+            var (ok, message) = await PrinterProfileDeployer.RemoveAsync(q.Name, ct);
+            Status = ok ? Loc.F("« {0} » a été retirée de ce poste.", q.Name) : Loc.T("Le retrait n'a pas abouti : ") + message;
             await RefreshLocalAsync();
         });
     }
 
-    private async Task TestPageAsync()
+    private async Task TestPageAsync(QueueRow? q)
     {
-        if (SelectedQueue is not { } q) return;
-        if (!Confirm(Loc.F("Imprimer une page de test sur « {0} » ?", q.Name))) return;
-        await RunBusyAsync(Loc.T("Impression de la page de test..."), async ct =>
+        if (q is null) return;
+        if (IsDemo) { Status = Loc.F("Page de test envoyée à « {0} ».", q.Name) + " " + DemoNotice; return; }
+        await RunBusyAsync(Loc.F("Envoi d'une page de test à « {0} »...", q.Name), async ct =>
         {
-            var (_, message) = await PrinterSetup.PrintTestPageAsync(q.Name, ct);
-            Status = Loc.T(message);
+            var (ok, message) = await PrinterSetup.PrintTestPageAsync(q.Name, ct);
+            Status = ok
+                ? Loc.F("Page de test envoyée à « {0} » : vérifiez qu'elle sort de l'imprimante.", q.Name)
+                : Loc.T(message) + " " + Loc.T("Vérifiez que l'imprimante est allumée et reliée au réseau.");
+        });
+    }
+
+    private async Task SetDefaultAsync(QueueRow? q)
+    {
+        if (q is null || q.IsDefault) return;
+        if (IsDemo)
+        {
+            var queues = _demoInventory!.Queues;
+            for (var i = 0; i < queues.Count; i++)
+                queues[i] = queues[i] with { Printer = queues[i].Printer with { IsDefault = queues[i].Name == q.Name } };
+            ShowInventory(_demoInventory);
+            Status = Loc.F("« {0} » est maintenant l'imprimante par défaut.", q.Name) + " " + DemoNotice;
+            return;
+        }
+        await RunBusyAsync(Loc.F("« {0} » devient l'imprimante par défaut...", q.Name), async ct =>
+        {
+            var (ok, message) = await PrinterSetup.SetDefaultAsync(q.Name, ct);
+            Status = ok ? Loc.F("« {0} » est maintenant l'imprimante par défaut.", q.Name) : message;
+            await RefreshLocalAsync();
         });
     }
 
@@ -105,113 +171,6 @@ public sealed partial class MainViewModel
         return Task.CompletedTask;
     }
 
-    // ------------------------------------------------------------------ ajout d'une imprimante
-
-    private InstallPlan? _plan;
-    private string _addTarget = "", _addName = "", _addLocation = "", _addResult = "", _identified = "";
-    public string AddTarget { get => _addTarget; set { if (Set(ref _addTarget, value)) { _plan = null; HasPlan = false; } } }
-    public string AddName { get => _addName; set => Set(ref _addName, value); }
-    public string AddLocation { get => _addLocation; set => Set(ref _addLocation, value); }
-    public string AddResult { get => _addResult; private set => Set(ref _addResult, value); }
-    public string IdentifiedPrinter { get => _identified; private set => Set(ref _identified, value); }
-
-    private bool _hasPlan;
-    public bool HasPlan { get => _hasPlan; private set => Set(ref _hasPlan, value); }
-
-    public string[] ConnectionModes { get; } = new[] { "Automatique (meilleur pilote vérifié)", "TCP/IP (pilote exact ou universel)", "IPP (pilote IPP de Windows)" }.Select(Loc.T).ToArray();
-    private int _addMode;
-    public int AddMode { get => _addMode; set { if (Set(ref _addMode, value)) ReselectDriver(); } }
-    private bool _addDefault, _addShare, _addTestPage;
-    public bool AddDefault { get => _addDefault; set => Set(ref _addDefault, value); }
-    public bool AddShare { get => _addShare; set => Set(ref _addShare, value); }
-    public bool AddTestPage { get => _addTestPage; set => Set(ref _addTestPage, value); }
-
-    public ObservableCollection<PrinterDriverOption> DriverOptions { get; } = new();
-    private PrinterDriverOption? _selectedDriverOption;
-    public PrinterDriverOption? SelectedDriverOption { get => _selectedDriverOption; set { if (Set(ref _selectedDriverOption, value) && _plan is not null) _plan.Driver = value; } }
-
-    public RelayCommand IdentifyCommand { get; private set; } = null!;
-    public RelayCommand VerifyDriverCommand { get; private set; } = null!;
-    public RelayCommand InstallPrinterCommand { get; private set; } = null!;
-
-    private InstallRequest BuildRequest() => new()
-    {
-        Target = AddTarget.Trim(),
-        Name = AddName.Trim().Length > 0 ? AddName.Trim() : null,
-        Location = AddLocation.Trim().Length > 0 ? AddLocation.Trim() : null,
-        Mode = AddMode switch { 1 => ConnectionMode.TcpIp, 2 => ConnectionMode.Ipp, _ => ConnectionMode.Auto },
-        SetDefault = AddDefault,
-        Shared = AddShare,
-        PrintTestPage = AddTestPage,
-    };
-
-    /// <summary>Identifie l'imprimante et cherche les pilotes vérifiés (aucune modification du poste).</summary>
-    private async Task IdentifyAsync()
-    {
-        await RunBusyAsync(Loc.F("Identification de {0}...", AddTarget.Trim()), async ct =>
-        {
-            AddResult = "";
-            var plan = await PrinterSetup.PlanAsync(BuildRequest(), Settings, PrintSettings, StatusProgress(), ct);
-            _plan = plan;
-            DriverOptions.Clear();
-            if (plan.Error is not null)
-            {
-                HasPlan = false;
-                IdentifiedPrinter = "";
-                AddResult = "✗ " + plan.Error;
-                Status = plan.Error;
-                return;
-            }
-            foreach (var o in plan.Options.Where(o => o.Kind != PrinterDriverOptionKind.VendorPage)) DriverOptions.Add(o);
-            SelectedDriverOption = plan.Driver;
-            var p = plan.Printer!;
-            IdentifiedPrinter = $"{p.DisplayName} · {p.Address}" + (p.SerialNumber is null ? "" : $" · S/N {p.SerialNumber}") +
-                                (p.IdentifiedBy.Count > 0 ? $" · {string.Join("+", p.IdentifiedBy)}" : "");
-            if (AddName.Trim().Length == 0) AddName = plan.Name;
-            if (AddLocation.Trim().Length == 0 && p.Location is not null) AddLocation = p.Location;
-            HasPlan = true;
-            var vendor = plan.Options.FirstOrDefault(o => o.Kind == PrinterDriverOptionKind.VendorPage);
-            AddResult = string.Join("\n", plan.Notes.Select(n => "⚠ " + n).Concat(vendor is null ? Array.Empty<string>() : new[] { Loc.F("Site du constructeur : {0}", vendor.Url) }));
-            Status = Loc.F("{0} identifiée : {1} pilote(s) vérifié(s) possible(s).", p.DisplayName, DriverOptions.Count);
-        });
-    }
-
-    private void ReselectDriver()
-    {
-        if (_plan?.Printer is null) return;
-        var notes = new List<string>();
-        SelectedDriverOption = PrinterSetup.Choose(_plan.Options, BuildRequest(), _plan.Printer, notes);
-        if (notes.Count > 0) AddResult = string.Join("\n", notes.Select(n => "⚠ " + n));
-    }
-
-    private async Task VerifyDriverAsync()
-    {
-        if (_plan is null) return;
-        await RunBusyAsync(Loc.T("Téléchargement et contrôle du pilote (rien n'est installé)..."), async ct =>
-        {
-            var (ok, message) = await PrinterSetup.VerifyAsync(_plan, Settings, StatusProgress(), ct);
-            AddResult = (ok ? "✓ " : "✗ ") + message;
-            Status = message;
-        });
-    }
-
-    private async Task InstallPrinterAsync()
-    {
-        if (_plan is null || SelectedDriverOption is null) return;
-        if (!EnsureAdmin("L'ajout d'une imprimante")) return;
-        if (!PrinterProfileRules.IsValidPrinterName(AddName)) { AddResult = Loc.T("✗ Nom invalide (220 caractères maximum, ni « \\ » ni « , »)."); return; }
-        var request = BuildRequest();
-        var plan = new InstallPlan { Request = request, Printer = _plan.Printer, Options = _plan.Options, Driver = SelectedDriverOption, Name = AddName.Trim() };
-        if (!Confirm(Loc.F("Installer « {0} » sur ce poste ?\n\n{1}\nPilote : {2}", plan.Name, plan.ConnectionLabel, SelectedDriverOption.Label))) return;
-        await RunBusyAsync(Loc.F("Installation de « {0} »...", plan.Name), async ct =>
-        {
-            var result = await PrinterSetup.InstallAsync(plan, Settings, StatusProgress(), ct);
-            AddResult = (result.Success ? "✓ " : "✗ ") + result.Message;
-            Status = result.Message;
-            await RefreshLocalAsync();
-        });
-    }
-
     // ------------------------------------------------------------------ nettoyage
 
     private CleanupPlan? _cleanupPlan;
@@ -221,8 +180,8 @@ public sealed partial class MainViewModel
         private set { Set(ref _cleanupPlan, value); OnPropertyChanged(nameof(CleanupSummary)); }
     }
     public string CleanupSummary => CleanupPlan is null ? "" : CleanupPlan.IsEmpty
-        ? Loc.T("Aucun port ni pilote orphelin : rien à nettoyer.")
-        : Loc.F("{0} port(s) et {1} pilote(s) inutilisé(s).", CleanupPlan.Ports.Count, CleanupPlan.Drivers.Count) + " " + Loc.T("Les éléments orphelins sont en tête de liste.");
+        ? Loc.T("Rien à nettoyer : tous les pilotes et connexions réseau servent à une imprimante.")
+        : Loc.F("{0} connexion(s) réseau (ports) et {1} pilote(s) ne servent plus à aucune imprimante.", CleanupPlan.Ports.Count, CleanupPlan.Drivers.Count);
 
     private bool _cleanupBackup = true;
     public bool CleanupBackup { get => _cleanupBackup; set => Set(ref _cleanupBackup, value); }
@@ -233,7 +192,7 @@ public sealed partial class MainViewModel
     private async Task CleanupAsync()
     {
         if (CleanupPlan is not { IsEmpty: false } plan) return;
-        if (!EnsureAdmin("Le nettoyage des ports et pilotes")) return;
+        if (!EnsureAdmin("Le nettoyage des pilotes et ports")) return;
         var list = string.Join("\n", plan.Ports.Select(p => "• " + Loc.T("port") + " " + p.Name).Concat(plan.Drivers.Select(d => "• " + Loc.T("pilote") + " " + d.Name)).Take(20));
         if (!Confirm(Loc.F("Retirer ces éléments inutilisés ?\n\n{0}\n\n{1}", list,
                 CleanupBackup ? Loc.T("Une sauvegarde est faite avant (restaurer.ps1). Les paquets de pilotes restent dans le magasin de Windows.")
@@ -246,5 +205,57 @@ public sealed partial class MainViewModel
             Status = result.HasFailures ? Loc.T("Nettoyage terminé avec des échecs.") : Loc.T("Nettoyage terminé.");
             await RefreshLocalAsync();
         });
+    }
+
+    // ------------------------------------------------------------------ démonstration (--demo)
+
+    private LocalInventorySnapshot? _demoInventory;
+
+    /// <summary>Imprimantes fictives de ce poste (adresses de documentation) : rien n'est lu ni modifié sur le poste.</summary>
+    private static LocalInventorySnapshot DemoInventory()
+    {
+        static InstalledPrinter Net(string name, string ip, string driver, string? location, bool isDefault = false) => new()
+        {
+            Name = name, DriverName = driver, PortName = ip, Location = location, IsDefault = isDefault,
+            PortKind = InstalledPortKind.TcpIp, Host = ip, Protocol = "raw", PortNumber = 9100,
+        };
+        static InstalledPrinter Local(string name, string driver, string port) => new() { Name = name, DriverName = driver, PortName = port, PortKind = InstalledPortKind.Local };
+        var raw = new PrinterInventory();
+        var printers = new[]
+        {
+            Net("Paris - Accueil", "192.0.2.21", "Kyocera TASKalfa 3253ci KX", "Paris — RDC, accueil", isDefault: true),
+            Net("Paris - Compta", "192.0.2.22", "HP Universal Printing PCL 6", "Paris — 1er étage, compta"),
+            new InstalledPrinter { Name = @"\\srv-impression\Direction", DriverName = "Brother HL-L8360CDW series", PortName = "Direction", PortKind = InstalledPortKind.Connection },
+            Local("Microsoft Print to PDF", "Microsoft Print To PDF", "PORTPROMPT:"),
+            Local("OneNote (Desktop)", "Send to Microsoft OneNote 16 Driver", "nul:"),
+            Local("Fax", "Microsoft Shared Fax Driver", "SHRFAX:"),
+        };
+        raw.Printers.AddRange(printers);
+        raw.TcpPorts.Add(new InstalledPort("192.0.2.21", "192.0.2.21", "raw", 9100, null));
+        raw.TcpPorts.Add(new InstalledPort("192.0.2.22", "192.0.2.22", "raw", 9100, null));
+        raw.TcpPorts.Add(new InstalledPort("IP_192.0.2.99", "192.0.2.99", "raw", 9100, null));
+        return new LocalInventorySnapshot
+        {
+            ComputerName = "PC-DEMO-01",
+            Raw = raw,
+            Queues = new()
+            {
+                new QueueInfo(printers[0], "prête", 0),
+                new QueueInfo(printers[1], "prête", 2),
+                new QueueInfo(printers[2], "hors ligne", 0),
+                new QueueInfo(printers[3], "prête", 0),
+                new QueueInfo(printers[4], "prête", 0),
+                new QueueInfo(printers[5], "prête", 0),
+            },
+            Ports = raw.TcpPorts.Select(p => new PortInfo(p, raw.Printers.Where(x => x.PortName == p.Name).Select(x => x.Name).ToList())).ToList(),
+            Drivers = new()
+            {
+                new DriverInfo("Kyocera TASKalfa 3253ci KX", "Windows x64", 4, null, "Kyocera", new[] { "Paris - Accueil" }),
+                new DriverInfo("HP Universal Printing PCL 6", "Windows x64", 3, null, "HP", new[] { "Paris - Compta" }),
+                new DriverInfo("Canon Generic Plus UFR II", "Windows x64", 3, null, "Canon", Array.Empty<string>()),
+                new DriverInfo("Microsoft Print To PDF", "Windows x64", 4, null, "Microsoft", new[] { "Microsoft Print to PDF" }),
+                new DriverInfo("Microsoft IPP Class Driver", "Windows x64", 4, null, "Microsoft", Array.Empty<string>()),
+            },
+        };
     }
 }

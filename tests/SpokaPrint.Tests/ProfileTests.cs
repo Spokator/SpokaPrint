@@ -184,5 +184,21 @@ public class InstallChoiceTests
         Assert.False(plan.IsValid);
         var badName = await PrinterSetup.PlanAsync(new InstallRequest { Target = "10.0.0.5", Name = "A\\B" }, new SpokaPilote.Core.Infrastructure.Settings(), new PrintSettings());
         Assert.Contains("invalide", badName.Error);
+        var badNameForKnownPrinter = await PrinterSetup.PlanForAsync(Printer, new InstallRequest { Target = "10.0.0.5", Name = "A,B" }, new SpokaPilote.Core.Infrastructure.Settings());
+        Assert.Contains("invalide", badNameForKnownPrinter.Error);
+    }
+
+    [Fact]
+    public void Suggested_name_uses_model_and_location_and_stays_a_valid_printer_name()
+    {
+        Assert.Equal("HP LaserJet M507 (10.0.0.5)", PrinterSetup.SuggestName(Printer));
+        var located = new DiscoveredPrinter { Address = "10.0.0.6", Manufacturer = "KYOCERA", Model = "TASKalfa 3253ci", Location = "Paris — RDC, accueil\\bureau" };
+        var name = PrinterSetup.SuggestName(located);
+        Assert.Equal("KYOCERA TASKalfa 3253ci (Paris — RDC accueil bureau)", name);
+        Assert.True(PrinterProfileRules.IsValidPrinterName(name));
+        var installed = new DiscoveredPrinter { Address = "10.0.0.7", Model = "X", InstalledAs = "Accueil" };
+        Assert.Equal("Accueil", PrinterSetup.SuggestName(installed));
+        var longLocation = new DiscoveredPrinter { Address = "10.0.0.8", Model = "M", Location = new string('a', 400) };
+        Assert.True(PrinterSetup.SuggestName(longLocation).Length <= 120);
     }
 }

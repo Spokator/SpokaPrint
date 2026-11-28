@@ -20,7 +20,7 @@ d'organisation. Conçu pour les techniciens qui gèrent des milliers de postes r
 | Technologie | .NET 10 LTS, WPF ; moteur de confiance partagé avec [SpokaPilote](https://github.com/Spokator/SpokaPilote) |
 | Distribution | [Installeur](https://github.com/Spokator/SpokaPrint/releases/latest) x64 / ARM64, installation silencieuse, mise à jour automatique |
 
-![Découverte du réseau](docs/images/decouverte.png)
+![Accueil : ajouter une imprimante, mes imprimantes](docs/images/accueil.png)
 
 ---
 
@@ -29,7 +29,7 @@ d'organisation. Conçu pour les techniciens qui gèrent des milliers de postes r
 | Fonction | Détail |
 |---|---|
 | **Découverte** | Sous-réseaux du poste ou plages de chaque site ; SNMP v2c + IPP en **lecture seule** : modèle exact, n° de série, adresse MAC, emplacement, compteur de pages, consommables, alertes ; filtres ; export CSV / JSON |
-| **Installation** | Depuis une IP ou un nom DNS : pilote vérifié (présent, dépôt interne, Microsoft Update Catalog modèle exact puis universel, IPP Windows), port TCP/IP ou IPP, nom, emplacement, imprimante par défaut, page de test |
+| **Installation** | Assistant en 3 étapes (recherche automatique, carte de l'imprimante, nom proposé) ou depuis une IP ou un nom DNS : pilote vérifié choisi automatiquement (présent, dépôt interne, Microsoft Update Catalog modèle exact puis universel, IPP Windows), port TCP/IP ou IPP, nom, emplacement, imprimante par défaut, page de test |
 | **Profils de déploiement** | Groupes et conditions par sous-réseau, nom de poste, exclusions, **site Active Directory**, **unité d'organisation** ; imprimante par défaut ; déploiement **idempotent** ; simulation ; retrait facultatif des imprimantes non listées |
 | **Inventaire** | Files d'impression, ports, pilotes et état du poste ; nettoyage des ports et pilotes orphelins **après sauvegarde** ; export |
 | **Automatisation** | `spokaprint` pour scripts, GPO, Intune, RMM ; codes de sortie documentés ; tâche planifiée SYSTEM au démarrage, à l'ouverture de session ou chaque jour |
@@ -78,7 +78,9 @@ spokaprint report \\srv\rapports --csv parc.csv                           # éta
 Codes de sortie : `0` succès · `1` erreur · `2` échec partiel · `3010` succès, redémarrage requis · `64` usage
 incorrect. Aide d'une commande : `spokaprint <commande> --help`.
 
-![Éditeur de profils](docs/images/profils.png)
+![Imprimantes du réseau : inventaire, toner, compteurs](docs/images/decouverte.png)
+
+![Déployer sur plusieurs postes](docs/images/profils.png)
 
 ## Documentation
 

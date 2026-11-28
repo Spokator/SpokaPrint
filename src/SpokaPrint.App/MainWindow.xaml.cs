@@ -1,6 +1,5 @@
 using System.IO;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -29,9 +28,16 @@ public partial class MainWindow : Window
         _vm = new MainViewModel();
         if (_vm.IsDemo) Title += " · " + Loc.T("démonstration");
         DataContext = _vm;
+        _vm.SectionRequested += ShowSection;
         PreviewKeyDown += OnPreviewKeyDown;
         ContentRendered += OnContentRendered;
         Closing += (_, _) => { if (!App.IsScreenshotMode) _vm.SaveUiState(); };
+    }
+
+    private void ShowSection(string section)
+    {
+        if (section.StartsWith("Deploy", StringComparison.Ordinal)) DeployView.ScrollToSection(section);
+        else if (section.StartsWith("Settings", StringComparison.Ordinal)) SettingsView.ScrollToSection(section);
     }
 
     /// <summary>Ctrl+1..5 : pages ; F5 : actualiser ; F1 : guide ; Ctrl+S : enregistrer le profil.</summary>
@@ -40,7 +46,7 @@ public partial class MainWindow : Window
         var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
         if (e.Key == Key.F5) { _vm.RefreshCurrentPage(); e.Handled = true; }
         else if (e.Key == Key.F1) { MainViewModel.OpenPath(Engine.SpokaPrintProduct.DocumentationUrl); e.Handled = true; }
-        else if (ctrl && e.Key == Key.S && _vm.SelectedPage == MainViewModel.ProfilesPage && _vm.SaveProfileCommand.CanExecute(null))
+        else if (ctrl && e.Key == Key.S && _vm.SelectedPage == MainViewModel.DeployPage && _vm.SaveProfileCommand.CanExecute(null))
         {
             _vm.SaveProfileCommand.Execute(null);
             e.Handled = true;
@@ -52,63 +58,108 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnDiscoveredSelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        _vm.SelectedDiscoveredRows = ((DataGrid)sender).SelectedItems.OfType<DiscoveredRow>().ToList();
-
-    private void OnAddPrinterClick(object sender, RoutedEventArgs e)
-    {
-        _vm.SelectedPage = MainViewModel.LocalPage;
-        _vm.LocalTab = 1;
-    }
-
     private async void OnContentRendered(object? sender, EventArgs e)
     {
         var folder = App.Argument("--screenshot");
-        if (folder is null)
+        if (folder is not null)
         {
-            var prefs = UiPreferences.Load();
-            if (prefs.LastPage is > 0 and <= MainViewModel.SettingsPage) _vm.SelectedPage = prefs.LastPage;
-            await _vm.RefreshHomeAsync();
-            await _vm.CheckForUpdateAsync();
+            await CaptureAllAsync(folder);
             return;
         }
-        await CaptureAllAsync(folder);
+        await _vm.RefreshHomeAsync();
+        if (App.Argument("--add-printer") is { Length: > 0 } target)
+        {
+            // Relancé en administrateur depuis l'assistant : reprise à l'étape « Vérifier ».
+            await _vm.ResumeWizardAsync(target);
+        }
+        else
+        {
+            // L'accueil est la page de départ ; seules les pages d'outils du parc sont rouvertes.
+            var prefs = UiPreferences.Load();
+            if (prefs.LastPage is MainViewModel.NetworkPage or MainViewModel.DeployPage or MainViewModel.SettingsPage) _vm.SelectedPage = prefs.LastPage;
+        }
+        await _vm.CheckForUpdateAsync();
     }
 
     /// <summary>
     /// Mode capture (contrôle automatique et visuels) : SpokaPrint.App.exe --screenshot &lt;dossier&gt; [--lang en]
-    /// [--theme dark] [--demo] — une image PNG de chaque page et de chaque onglet, puis fermeture (code 3 si erreur).
-    /// Lecture seule : aucune découverte, aucune installation, préférences non modifiées.
+    /// [--theme dark] [--demo] — une image PNG de chaque page et de chaque section, puis fermeture (code 3 si erreur).
+    /// Avec --demo, les étapes de l'assistant « Ajouter une imprimante » sont aussi capturées (installation simulée).
+    /// Lecture seule : aucune recherche sur le réseau sans --demo, aucune installation, préférences non modifiées.
     /// </summary>
     private async Task CaptureAllAsync(string folder)
     {
         Directory.CreateDirectory(folder);
         await _vm.RefreshHomeAsync();
-        var shots = new (int Page, int Tab, string Name)[]
+
+        await ShotAsync(folder, "1-accueil", MainViewModel.HomePage);
+
+        // Assistant « Ajouter une imprimante » (recherche automatique à l'ouverture).
+        await ShotAsync(folder, "2a-ajouter-recherche", MainViewModel.AddPage, 450);
+        if (_vm.IsDemo)
         {
-            (MainViewModel.HomePage, -1, "1-accueil"),
-            (MainViewModel.DiscoveryPage, -1, "2-decouverte"),
-            (MainViewModel.LocalPage, 0, "3a-files"),
-            (MainViewModel.LocalPage, 1, "3b-ajouter"),
-            (MainViewModel.LocalPage, 2, "3c-pilotes-ports"),
-            (MainViewModel.ProfilesPage, 0, "4a-editeur"),
-            (MainViewModel.ProfilesPage, 1, "4b-simulation"),
-            (MainViewModel.ProfilesPage, 2, "4c-automatisation"),
-            (MainViewModel.SettingsPage, -1, "5-parametres"),
-        };
-        foreach (var (page, tab, name) in shots)
-        {
-            _vm.SelectedPage = page;
-            if (page == MainViewModel.LocalPage) _vm.LocalTab = tab;
-            if (page == MainViewModel.ProfilesPage) _vm.ProfileTab = tab;
-            await Task.Delay(600);
-            Capture(Path.Combine(folder, name + ".png"));
+            await WaitForAsync(() => !_vm.IsSearching);
+            await ShotAsync(folder, "2b-ajouter-trouvees");
+            _vm.ShowManualCommand.Execute(null);
+            _vm.ManualTarget = "192.0.2.99";
+            _vm.IdentifyManualCommand.Execute(null);
+            await WaitForAsync(() => !_vm.IsPreparing && _vm.WizardStep == MainViewModel.WizardChoose, 400);
+            await ShotAsync(folder, "2c-ajouter-adresse");
+            var first = _vm.FoundPrinters.FirstOrDefault(f => !f.IsInstalled) ?? _vm.FoundPrinters.FirstOrDefault();
+            if (first is not null)
+            {
+                _vm.ChooseFoundCommand.Execute(first);
+                await WaitForAsync(() => _vm.IsPlanReady, 300);
+                await ShotAsync(folder, "2d-ajouter-verifier");
+                _vm.IsDetailsExpanded = true;
+                await Task.Delay(300);
+                AddView.ScrollConfirmToEnd();
+                await ShotAsync(folder, "2e-ajouter-details");
+                _vm.IsDetailsExpanded = false;
+                _vm.WizardInstallCommand.Execute(null);
+                await ShotAsync(folder, "2f-ajouter-installation", delay: 700);
+                await WaitForAsync(() => _vm.InstallOk is not null);
+                await ShotAsync(folder, "2g-ajouter-termine");
+            }
         }
+        else
+        {
+            await ShotAsync(folder, "2b-ajouter-adresse", action: () => _vm.ShowManualCommand.Execute(null));
+        }
+
+        await ShotAsync(folder, "3-reseau", MainViewModel.NetworkPage);
+
+        _vm.PrepareCaptureProfile(empty: true);
+        await ShotAsync(folder, "4a-deployer-depart", MainViewModel.DeployPage);
+        _vm.PrepareCaptureProfile(empty: false);
+        await ShotAsync(folder, "4b-deployer-liste");
+        if (_vm.TestContextCommand.CanExecute(null)) _vm.TestContextCommand.Execute(null);
+        await ShotAsync(folder, "4c-deployer-verifier", action: () => DeployView.ScrollToSection("DeployVerify"));
+        await ShotAsync(folder, "4d-deployer-automatiser", action: () => DeployView.ScrollToSection("DeployAutomate"));
+
+        await ShotAsync(folder, "5a-parametres", MainViewModel.SettingsPage);
+        await ShotAsync(folder, "5b-parametres-poste", action: () => SettingsView.ScrollToSection("SettingsComputer"));
+        await ShotAsync(folder, "5c-parametres-nettoyage", action: () => SettingsView.ScrollToSection("SettingsCleanup"));
+
         if (Loc.IsEnglish)
         {
             lock (Loc.Missing) File.WriteAllLines(Path.Combine(folder, "missing-translations.txt"), Loc.Missing);
         }
         Application.Current.Shutdown();
+    }
+
+    private async Task ShotAsync(string folder, string name, int? page = null, int delay = 600, Action? action = null)
+    {
+        if (page is { } p) _vm.SelectedPage = p;
+        action?.Invoke();
+        await Task.Delay(delay);
+        Capture(Path.Combine(folder, name + ".png"));
+    }
+
+    private static async Task WaitForAsync(Func<bool> condition, int settle = 300, int timeoutMs = 15000)
+    {
+        for (var waited = 0; waited < timeoutMs && !condition(); waited += 100) await Task.Delay(100);
+        await Task.Delay(settle);
     }
 
     private void Capture(string path)
@@ -125,7 +176,13 @@ public partial class MainWindow : Window
             // Fenêtre Fluent : fond transparent (Mica dessiné par Windows) ; la capture utilise le fond uni du thème.
             var background = TryFindResource("SolidBackgroundFillColorBaseBrush") as Brush ?? Background ?? SystemColors.WindowBrush;
             dc.DrawRectangle(background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            // Cadre exact de la fenêtre : un contenu qui déborde (zone défilante) ne doit pas réduire l'image.
+            var area = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+            dc.DrawRectangle(new VisualBrush(root)
+            {
+                Viewbox = area, ViewboxUnits = BrushMappingMode.Absolute, Stretch = Stretch.None,
+                AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top,
+            }, null, area);
         }
         bmp.Render(visual);
         var encoder = new PngBitmapEncoder();

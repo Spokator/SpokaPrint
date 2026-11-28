@@ -98,6 +98,18 @@ public static class PrinterSetup
             printer.IdentifiedBy.AddRange(found.IdentifiedBy);
         }
 
+        return await PlanForAsync(printer, request, settings, progress, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Prépare l'installation d'une imprimante déjà identifiée (par la recherche sur le réseau) : choix du pilote
+    /// vérifié sans nouvelle interrogation de l'imprimante. Aucune modification du poste.
+    /// </summary>
+    public static async Task<InstallPlan> PlanForAsync(DiscoveredPrinter printer, InstallRequest request, Settings settings,
+        IProgress<string>? progress = null, CancellationToken ct = default)
+    {
+        if (request.Name is { Length: > 0 } n && !PrinterProfileRules.IsValidPrinterName(n))
+            return new InstallPlan { Request = request, Error = $"Nom « {n} » invalide (220 caractères maximum, ni « \\ » ni « , »)." };
         progress?.Report($"Recherche du pilote pour {printer.DisplayName}...");
         await PrinterVendorCatalog.LoadOrganizationCatalogAsync(settings, ct).ConfigureAwait(false);
         var options = await PrinterDriverResolver.ResolveAsync(printer, settings, ct).ConfigureAwait(false);
@@ -177,6 +189,37 @@ public static class PrinterSetup
         progress?.Report("Impression de la page de test...");
         var (ok, message) = await PrintTestPageAsync(result.PrinterName ?? plan.Name, ct).ConfigureAwait(false);
         return result with { Message = result.Message + " " + message, Success = result.Success && ok };
+    }
+
+    /// <summary>
+    /// Nom proposé pour une nouvelle imprimante : modèle et emplacement (« KYOCERA TASKalfa 3253ci (Paris RDC) »),
+    /// sinon le nom par défaut du moteur (modèle et adresse). Logique pure, testée.
+    /// </summary>
+    public static string SuggestName(DiscoveredPrinter printer)
+    {
+        if (printer.InstalledAs is { Length: > 0 } installed) return installed;
+        var location = string.Join(" ", (printer.Location ?? "").Replace(',', ' ').Replace('\\', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var name = location.Length > 0 ? $"{printer.DisplayName} ({location})" : PrinterInstaller.DefaultName(printer);
+        if (name.Length > 120) name = name[..120].TrimEnd();
+        return PrinterProfileRules.IsValidPrinterName(name) ? name : PrinterInstaller.DefaultName(printer);
+    }
+
+    /// <summary>
+    /// Définit l'imprimante par défaut de l'utilisateur qui exécute SpokaPrint (Win32_Printer.SetDefaultPrinter).
+    /// Réglage propre à l'utilisateur : aucun droit administrateur nécessaire.
+    /// </summary>
+    public static async Task<(bool Ok, string Message)> SetDefaultAsync(string printerName, CancellationToken ct)
+    {
+        var q = ProcessRunner.PsQuote(printerName);
+        var script = $"$p = Get-CimInstance -ClassName Win32_Printer | Where-Object Name -eq {q}; " +
+                     "if (-not $p) { 'ABSENT'; exit 0 }; $r = Invoke-CimMethod -InputObject $p -MethodName SetDefaultPrinter; [int]$r.ReturnValue";
+        var r = await ProcessRunner.RunPowerShellAsync(script, TimeSpan.FromMinutes(1), ct).ConfigureAwait(false);
+        var output = r.StdOut.Trim();
+        if (output.Contains("ABSENT")) return (false, $"Imprimante « {printerName} » introuvable.");
+        return r.ExitCode == 0 && output.EndsWith('0')
+            ? (true, $"« {printerName} » est maintenant l'imprimante par défaut.")
+            : (false, $"Windows a refusé de changer l'imprimante par défaut ({(output.Length > 0 ? output : r.StdErr.Trim())}).");
     }
 
     /// <summary>Envoie la page de test Windows (Win32_Printer.PrintTestPage).</summary>

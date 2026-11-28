@@ -4,9 +4,10 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="clr-namespace:SpokaPrint.App.ViewModels"
+        xmlns:views="clr-namespace:SpokaPrint.App.Views"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
-        Title="SpokaPrint — déploiement d'imprimantes"
+        Title="SpokaPrint — installer et déployer des imprimantes"
         Icon="Assets/SpokaPrint.ico"
         Width="1280" Height="820" MinWidth="1024" MinHeight="640"
         WindowStartupLocation="CenterScreen">
@@ -16,11 +17,11 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="232" />
+            <ColumnDefinition Width="264" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- ====================================================== NAVIGATION -->
+        <!-- ====================================================== NAVIGATION : tâches, pas objets techniques -->
         <Border Grid.Row="0" Grid.Column="0" Background="{DynamicResource LayerOnMicaBaseAltFillColorDefaultBrush}"
                 BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
             <DockPanel Margin="10,16,10,12">
@@ -34,960 +35,97 @@
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="6,0">
                     <Border Style="{StaticResource Card}" Padding="12,10" Visibility="{Binding IsDemo, Converter={StaticResource BoolToVisibility}}" Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource Hint}" Text="Mode démonstration : données fictives." />
+                        <TextBlock Style="{StaticResource Hint}" Text="Mode démonstration : données fictives, rien n'est modifié sur ce poste." />
                     </Border>
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,6" Margin="0,0,0,8"
+                            Command="{Binding OpenHelpCommand}" ToolTip="Guide d'utilisation (F1)" AutomationProperties.Name="Aide : guide d'utilisation (F1)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE897;" Margin="0,0,10,0" />
+                            <TextBlock Text="Aide (F1)" />
+                        </StackPanel>
+                    </Button>
                     <StackPanel Orientation="Horizontal" Margin="4,0,0,6">
                         <TextBlock Style="{StaticResource Icon}" FontSize="14" Text="&#xE7EF;" Margin="0,0,8,0" />
                         <TextBlock Style="{StaticResource Hint}" Text="{Binding AdminLabel, Mode=OneWay}" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button Content="Relancer en administrateur" HorizontalAlignment="Stretch" Command="{Binding RelaunchAsAdminCommand}"
                             Visibility="{Binding IsNotAdmin, Converter={StaticResource BoolToVisibility}}"
-                            ToolTip="Nécessaire pour installer, retirer, déployer et planifier" />
+                            ToolTip="Nécessaire pour installer ou retirer une imprimante, déployer un profil, nettoyer ou planifier. Windows demande l'autorisation." />
                 </StackPanel>
 
-                <ListBox x:Name="Nav" SelectedIndex="{Binding SelectedPage}" BorderThickness="0" Background="Transparent"
-                         AutomationProperties.Name="Navigation" KeyboardNavigation.TabNavigation="Once">
-                    <ListBox.Resources>
+                <StackPanel>
+                    <StackPanel.Resources>
+                        <Style TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+                            <Setter Property="BorderThickness" Value="0" />
+                            <Setter Property="Background" Value="Transparent" />
+                            <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+                            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+                        </Style>
                         <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                             <Setter Property="Padding" Value="12,9" />
                             <Setter Property="Margin" Value="0,1" />
                         </Style>
-                    </ListBox.Resources>
-                    <ListBoxItem AutomationProperties.Name="Accueil" ToolTip="Accueil (Ctrl+1)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" Margin="0,0,12,0" />
-                            <TextBlock Text="Accueil" FontSize="14" />
-                        </StackPanel>
-                    </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Découverte" ToolTip="Découverte (Ctrl+2)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" Margin="0,0,12,0" />
-                            <TextBlock Text="Découverte" FontSize="14" />
-                        </StackPanel>
-                    </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Imprimantes de ce poste" ToolTip="Imprimantes de ce poste (Ctrl+3)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE749;" Margin="0,0,12,0" />
-                            <TextBlock Text="Imprimantes de ce poste" FontSize="14" />
-                        </StackPanel>
-                    </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Profils" ToolTip="Profils de déploiement (Ctrl+4)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" Margin="0,0,12,0" />
-                            <TextBlock Text="Profils" FontSize="14" />
-                        </StackPanel>
-                    </ListBoxItem>
-                    <ListBoxItem AutomationProperties.Name="Paramètres" ToolTip="Paramètres (Ctrl+5)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,12,0" />
-                            <TextBlock Text="Paramètres" FontSize="14" />
-                        </StackPanel>
-                    </ListBoxItem>
-                </ListBox>
+                    </StackPanel.Resources>
+                    <ListBox x:Name="NavMain" AutomationProperties.Name="Navigation"
+                             SelectedIndex="{Binding SelectedPage, Converter={StaticResource OffsetIndex}, ConverterParameter=0:2}">
+                        <ListBoxItem AutomationProperties.Name="Accueil : mes imprimantes" ToolTip="Accueil : mes imprimantes (Ctrl+1)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE80F;" Margin="0,0,12,0" />
+                                <TextBlock Text="Accueil" FontSize="14" />
+                            </StackPanel>
+                        </ListBoxItem>
+                        <ListBoxItem AutomationProperties.Name="Ajouter une imprimante" ToolTip="Ajouter une imprimante à ce poste (Ctrl+2)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Margin="0,0,12,0" />
+                                <TextBlock Text="Ajouter une imprimante" FontSize="14" />
+                            </StackPanel>
+                        </ListBoxItem>
+                    </ListBox>
+
+                    <TextBlock Style="{StaticResource NavCaption}" Text="Parc informatique" />
+                    <ListBox x:Name="NavFleet" AutomationProperties.Name="Parc informatique"
+                             SelectedIndex="{Binding SelectedPage, Converter={StaticResource OffsetIndex}, ConverterParameter=2:2}">
+                        <ListBoxItem AutomationProperties.Name="Imprimantes du réseau" ToolTip="Inventaire des imprimantes du réseau : toner, compteurs, export (Ctrl+3)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" Margin="0,0,12,0" />
+                                <TextBlock Text="Imprimantes du réseau" FontSize="14" />
+                            </StackPanel>
+                        </ListBoxItem>
+                        <ListBoxItem AutomationProperties.Name="Déployer sur plusieurs postes" ToolTip="Installer une même liste d'imprimantes sur plusieurs postes (Ctrl+4)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" Margin="0,0,12,0" />
+                                <TextBlock Text="Déployer sur plusieurs postes" FontSize="14" />
+                            </StackPanel>
+                        </ListBoxItem>
+                    </ListBox>
+
+                    <ListBox x:Name="NavSettings" AutomationProperties.Name="Paramètres" Margin="0,14,0,0"
+                             SelectedIndex="{Binding SelectedPage, Converter={StaticResource OffsetIndex}, ConverterParameter=4:1}">
+                        <ListBoxItem AutomationProperties.Name="Paramètres" ToolTip="Paramètres, informations sur ce poste, nettoyage (Ctrl+5)">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,12,0" />
+                                <TextBlock Text="Paramètres" FontSize="14" />
+                            </StackPanel>
+                        </ListBoxItem>
+                    </ListBox>
+                </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- ====================================================== PAGES -->
         <Grid Grid.Row="0" Grid.Column="1">
-
-            <!-- ================================================== ACCUEIL -->
-            <ScrollViewer x:Name="HomePage" VerticalScrollBarVisibility="Auto"
-                          Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=0}">
-                <StackPanel Margin="32,26,32,24">
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Accueil" />
-                    <TextBlock Style="{StaticResource PageSubtitle}"
-                               Text="Découvrez les imprimantes du réseau, installez-les avec un pilote vérifié et déployez des profils sur tout le parc, site par site." />
-
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding HasUpdate, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Mettre à jour" Style="{DynamicResource AccentButtonStyle}" Command="{Binding InstallUpdateCommand}" />
-                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0">
-                                <Run FontWeight="SemiBold" Text="{Binding UpdateLabel, Mode=OneWay}" />
-                                <Run Text="Téléchargement depuis la Release GitHub de SpokaPrint, vérifié (taille et SHA-256), puis installation." />
-                            </TextBlock>
-                        </DockPanel>
-                    </Border>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="{Binding IsNotAdmin, Converter={StaticResource BoolToVisibility}}">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="Relancer en administrateur" Command="{Binding RelaunchAsAdminCommand}" />
-                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" FontSize="20" Text="&#xE946;" Margin="0,0,14,0"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
-                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0">
-                                <Run FontWeight="SemiBold" Text="Mode lecture et simulation." />
-                                <Run Text="Découverte, inventaire et simulations fonctionnent ; installer, retirer, déployer ou planifier demande les droits administrateur." />
-                            </TextBlock>
-                        </DockPanel>
-                    </Border>
-
-                    <UniformGrid Columns="4" Margin="0,4,0,0">
-                        <Border Style="{StaticResource Card}" Margin="0,0,6,0">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource TileLabel}" Text="Imprimantes de ce poste" />
-                                <TextBlock Style="{StaticResource TileValue}" Text="{Binding LocalCountValue, Mode=OneWay}" Margin="0,6,0,2" />
-                                <TextBlock Style="{StaticResource TileLabel}" Text="{Binding LocalCountDetail, Mode=OneWay}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="6,0,6,0">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource TileLabel}" Text="Imprimante par défaut" />
-                                <TextBlock Style="{StaticResource TileValue}" FontSize="17" Text="{Binding DefaultPrinterValue, Mode=OneWay}" Margin="0,12,0,8"
-                                           ToolTip="{Binding DefaultPrinterValue, Mode=OneWay}" />
-                                <TextBlock Style="{StaticResource TileLabel}" Text="de l'utilisateur courant" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="6,0,6,0">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource TileLabel}" Text="Dernière découverte" />
-                                <TextBlock Style="{StaticResource TileValue}" Text="{Binding LastDiscoveryValue, Mode=OneWay}" Margin="0,6,0,2" />
-                                <TextBlock Style="{StaticResource TileLabel}" Text="{Binding LastDiscoveryDetail, Mode=OneWay}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="6,0,0,0">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource TileLabel}" Text="Déploiement automatique" />
-                                <TextBlock Style="{StaticResource TileValue}" Text="{Binding ScheduleValue, Mode=OneWay}" Margin="0,6,0,2" />
-                                <TextBlock Style="{StaticResource TileLabel}" Text="{Binding ScheduleDetail, Mode=OneWay}" ToolTip="{Binding ScheduleDetail, Mode=OneWay}" />
-                            </StackPanel>
-                        </Border>
-                    </UniformGrid>
-
-                    <Grid Margin="0,12,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1.15*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="1*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Ce poste" />
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,10"
-                                           Text="Ce que voient les conditions des profils (sous-réseau, nom, site AD, unité d'organisation)." />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Style="{StaticResource Hint}" Text="Nom" Margin="0,3,16,3" />
-                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ComputerName, Mode=OneWay}" FontWeight="SemiBold" Margin="0,3" />
-                                    <TextBlock Grid.Row="1" Style="{StaticResource Hint}" Text="Adresses IPv4" Margin="0,3,16,3" />
-                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ComputerAddresses, Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />
-                                    <TextBlock Grid.Row="2" Style="{StaticResource Hint}" Text="Site Active Directory" Margin="0,3,16,3" />
-                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AdSiteLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />
-                                    <TextBlock Grid.Row="3" Style="{StaticResource Hint}" Text="Unité d'organisation" Margin="0,3,16,3" />
-                                    <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding OuLabel, Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />
-                                    <TextBlock Grid.Row="4" Style="{StaticResource Hint}" Text="Données" Margin="0,3,16,3" />
-                                    <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding DataLocation, Mode=OneWay}" TextWrapping="Wrap" Margin="0,3" />
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Actions rapides" />
-                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,4" Padding="12,9"
-                                        Command="{Binding NavigateCommand}" CommandParameter="1" AutomationProperties.Name="Découvrir les imprimantes du réseau">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" Margin="0,0,12,0" />
-                                        <TextBlock Text="Découvrir les imprimantes du réseau" />
-                                    </StackPanel>
-                                </Button>
-                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,4" Padding="12,9"
-                                        Click="OnAddPrinterClick" AutomationProperties.Name="Ajouter une imprimante à ce poste">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Margin="0,0,12,0" />
-                                        <TextBlock Text="Ajouter une imprimante à ce poste" />
-                                    </StackPanel>
-                                </Button>
-                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,4" Padding="12,9"
-                                        Command="{Binding NavigateCommand}" CommandParameter="3" AutomationProperties.Name="Préparer ou appliquer un profil">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" Margin="0,0,12,0" />
-                                        <TextBlock Text="Préparer ou appliquer un profil" />
-                                    </StackPanel>
-                                </Button>
-                                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,4" Padding="12,9"
-                                        Command="{Binding OpenUrlCommand}" CommandParameter="https://github.com/Spokator/SpokaPrint/blob/main/docs/GUIDE.md"
-                                        AutomationProperties.Name="Guide d'utilisation (F1)">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE897;" Margin="0,0,12,0" />
-                                        <TextBlock Text="Guide d'utilisation (F1)" />
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ================================================== DÉCOUVERTE -->
-            <Grid x:Name="DiscoveryPage" Margin="32,26,32,16"
-                  Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=1}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Découverte du réseau" />
-                    <TextBlock Style="{StaticResource PageSubtitle}"
-                               Text="Lecture seule : ports d'impression, puis identification SNMP et IPP (modèle exact, numéro de série, adresse MAC, emplacement, compteur, consommables). Aucun réglage n'est modifié sur les imprimantes." />
-                </StackPanel>
-
-                <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Grid>
-                            <TextBox x:Name="RangesBox" Text="{Binding Ranges, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Plages à balayer"
-                                     ToolTip="Sous-réseaux (/16 au plus), plages, adresses ou noms DNS, séparés par des virgules" />
-                            <TextBlock Style="{StaticResource Watermark}" Text="{Binding RangesWatermark, Mode=OneWay}"
-                                       Visibility="{Binding Text, ElementName=RangesBox, Converter={StaticResource EmptyToVisibility}}" />
-                        </Grid>
-                        <Button Grid.Column="1" Margin="12,0,0,0" Padding="20,7" Style="{DynamicResource AccentButtonStyle}"
-                                Command="{Binding DiscoverCommand}" ToolTip="Lancer la découverte (F5)" AutomationProperties.Name="Lancer la découverte">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" Margin="0,0,8,0" FontSize="14" />
-                                <TextBlock Text="Lancer la découverte" />
-                            </StackPanel>
-                        </Button>
-                        <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0">
-                            <CheckBox Content="Lire compteurs et consommables (SNMP)" IsChecked="{Binding ReadStatus}" Margin="0,0,24,0" />
-                            <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center"
-                                       Text="Balayage discret : nombre d'adresses en parallèle, délai et communauté SNMP dans les Paramètres." />
-                        </WrapPanel>
-                    </Grid>
-                </Border>
-
-                <Grid Grid.Row="2" Margin="0,0,0,6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <WrapPanel>
-                        <Grid Width="200" Margin="0,0,8,6">
-                            <TextBox x:Name="FilterBox" Text="{Binding DiscoveryFilter, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Filtrer les imprimantes" />
-                            <TextBlock Style="{StaticResource Watermark}" Text="Filtrer : modèle, adresse, n° de série…"
-                                       Visibility="{Binding Text, ElementName=FilterBox, Converter={StaticResource EmptyToVisibility}}" />
-                        </Grid>
-                        <ComboBox Width="160" Margin="0,0,12,6" ItemsSource="{Binding Manufacturers}" SelectedIndex="{Binding SelectedManufacturer}"
-                                  AutomationProperties.Name="Constructeur" />
-                        <CheckBox Content="Non installées" IsChecked="{Binding OnlyNotInstalled}" Margin="0,0,12,6" VerticalAlignment="Center" />
-                        <CheckBox Content="Alertes" IsChecked="{Binding OnlyLowSupplies}" Margin="0,0,12,6" VerticalAlignment="Center"
-                                  ToolTip="Consommable à 15 % ou moins, ou alerte signalée par l'imprimante" />
-                    </WrapPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
-                        <Button Style="{StaticResource ToolbarButton}" Content="Installer…" Command="{Binding InstallDiscoveredCommand}"
-                                ToolTip="Installer l'imprimante sélectionnée sur ce poste" AutomationProperties.Name="Installer l'imprimante sélectionnée sur ce poste" />
-                        <Button Style="{StaticResource ToolbarButton}" Content="Ajouter au profil" Command="{Binding AddDiscoveredToProfileCommand}"
-                                ToolTip="Ajoute les imprimantes sélectionnées (ou toutes celles affichées) au profil ouvert" />
-                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,6" Content="Exporter…" Command="{Binding ExportDiscoveryCommand}"
-                                ToolTip="CSV pour un tableur, JSON pour construire un profil (spokaprint profile from-discovery)"
-                                AutomationProperties.Name="Exporter les imprimantes affichées" />
-                    </StackPanel>
-                </Grid>
-
-                <Grid Grid.Row="3">
-                    <DataGrid x:Name="DiscoveredGrid" Style="{StaticResource Grid}" ItemsSource="{Binding DiscoveredView}" SelectedItem="{Binding SelectedDiscovered}"
-                              SelectionMode="Extended" SelectionChanged="OnDiscoveredSelectionChanged" AutomationProperties.Name="Imprimantes découvertes">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="Adresse" Binding="{Binding Address}" Width="100" />
-                            <DataGridTextColumn Header="Modèle" Binding="{Binding Model}" Width="2*" />
-                            <DataGridTextColumn Header="N° de série" Binding="{Binding Serial}" Width="104" />
-                            <DataGridTextColumn Header="Adresse MAC" Binding="{Binding Mac}" Width="128" />
-                            <DataGridTextColumn Header="Emplacement" Binding="{Binding Location}" Width="1.5*" />
-                            <DataGridTextColumn Header="Pages" Binding="{Binding Pages}" Width="76" SortMemberPath="PageCount">
-                                <DataGridTextColumn.ElementStyle>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="HorizontalAlignment" Value="Right" />
-                                        <Setter Property="Margin" Value="0,0,10,0" />
-                                    </Style>
-                                </DataGridTextColumn.ElementStyle>
-                            </DataGridTextColumn>
-                            <DataGridTextColumn Header="Consommables" Binding="{Binding Supplies}" Width="1.3*" SortMemberPath="Lowest" />
-                            <DataGridTextColumn Header="Installée sous" Binding="{Binding Installed}" Width="1*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False"
-                                Visibility="{Binding Discovered.Count, Converter={StaticResource EmptyToVisibility}}">
-                        <TextBlock Style="{StaticResource Icon}" FontSize="40" Text="&#xE968;" HorizontalAlignment="Center" Opacity="0.5" />
-                        <TextBlock Margin="0,12,0,0" Style="{StaticResource Hint}" FontSize="14" HorizontalAlignment="Center" TextAlignment="Center"
-                                   Text="Aucune imprimante listée. Lancez la découverte sur les réseaux de ce poste, ou indiquez les plages d'un site." />
-                    </StackPanel>
-                </Grid>
-
-                <!-- Fiche de l'imprimante sélectionnée : consommables en jauges. -->
-                <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,12,0,0" Visibility="{Binding HasSelectedDiscovered, Converter={StaticResource BoolToVisibility}}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1*" />
-                            <ColumnDefinition Width="24" />
-                            <ColumnDefinition Width="1.3*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock FontWeight="SemiBold" FontSize="15" Text="{Binding SelectedDiscovered.Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" TextWrapping="Wrap">
-                                <Run Text="Nom DNS :" /> <Run Text="{Binding SelectedDiscovered.HostName, Mode=OneWay}" />
-                                <LineBreak /><Run Text="Protocoles :" /> <Run Text="{Binding SelectedDiscovered.Protocols, Mode=OneWay}" />
-                                <Run Text="· identifiée par" /> <Run Text="{Binding SelectedDiscovered.IdentifiedBy, Mode=OneWay}" />
-                                <LineBreak /><Run Text="État :" /> <Run Text="{Binding SelectedDiscovered.State, Mode=OneWay}" />
-                                <Run Text="· compteur :" /> <Run Text="{Binding SelectedDiscovered.Pages, Mode=OneWay}" />
-                            </TextBlock>
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                       Text="{Binding SelectedDiscovered.Alerts, Mode=OneWay}"
-                                       Visibility="{Binding SelectedDiscovered.HasAlerts, Converter={StaticResource BoolToVisibility}}" />
-                        </StackPanel>
-                        <ItemsControl Grid.Column="2" ItemsSource="{Binding SelectedDiscovered.SupplyList}" AutomationProperties.Name="Consommables">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,2,16,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="44" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="{Binding Description}" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Grid.Column="1" FontSize="12" HorizontalAlignment="Right" Text="{Binding Percent, StringFormat={}{0} %}" />
-                                        <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Height="4" Margin="0,3,0,0" Maximum="100" Value="{Binding Percent, Mode=OneWay, TargetNullValue=0}"
-                                                     Foreground="{Binding Percent, Converter={StaticResource PercentToBrush}}" AutomationProperties.Name="{Binding Label}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
-                </Border>
-            </Grid>
-
-            <!-- ================================================== IMPRIMANTES DE CE POSTE -->
-            <Grid x:Name="LocalPage" Margin="32,26,32,16"
-                  Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=2}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Imprimantes de ce poste" />
-                    <TextBlock Style="{StaticResource PageSubtitle}" Text="{Binding LocalSummary, Mode=OneWay}" />
-                </StackPanel>
-                <TabControl x:Name="LocalTabs" Grid.Row="1" SelectedIndex="{Binding LocalTab}" AutomationProperties.Name="Imprimantes de ce poste">
-                    <TabItem Header="Files d'impression">
-                        <DockPanel Margin="0,14,0,0">
-                            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource Toolbar}">
-                                <Button Style="{StaticResource ToolbarButton}" Content="Actualiser" Command="{Binding RefreshLocalCommand}" ToolTip="Actualiser (F5)" />
-                                <Button Style="{StaticResource ToolbarButton}" Content="Page de test…" Command="{Binding TestPageCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Content="Retirer…" Command="{Binding RemoveQueueCommand}"
-                                        ToolTip="Imprimantes réseau et connexions partagées uniquement" />
-                                <Button Style="{StaticResource ToolbarButton}" Content="Exporter CSV…" Command="{Binding ExportLocalCsvCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Content="Exporter JSON…" Command="{Binding ExportLocalJsonCommand}" />
-                            </WrapPanel>
-                            <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Queues}" SelectedItem="{Binding SelectedQueue}" SelectionMode="Single"
-                                      AutomationProperties.Name="Files d'impression">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="" Binding="{Binding Default}" Width="28" />
-                                    <DataGridTextColumn Header="Nom" Binding="{Binding Name}" Width="2*" />
-                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="125" />
-                                    <DataGridTextColumn Header="Destination" Binding="{Binding Target}" Width="1.3*" />
-                                    <DataGridTextColumn Header="Pilote" Binding="{Binding Driver}" Width="1.8*" />
-                                    <DataGridTextColumn Header="État" Binding="{Binding State}" Width="90" />
-                                    <DataGridTextColumn Header="Travaux" Binding="{Binding Jobs}" Width="64" />
-                                    <DataGridTextColumn Header="Partagée" Binding="{Binding Shared}" Width="74" />
-                                    <DataGridTextColumn Header="Emplacement" Binding="{Binding Location}" Width="1*" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </DockPanel>
-                    </TabItem>
-
-                    <TabItem Header="Ajouter une imprimante">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
-                            <Grid MaxWidth="980" HorizontalAlignment="Left">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1*" />
-                                    <ColumnDefinition Width="16" />
-                                    <ColumnDefinition Width="1*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionTitle}" Text="1. Imprimante" />
-                                        <TextBlock Style="{StaticResource Hint}" Text="Adresse IP ou nom DNS. Un nom DNS est conservé dans le port : l'imprimante peut changer d'adresse IP." />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Adresse IP ou nom DNS" />
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Identifier" Command="{Binding IdentifyCommand}" Style="{DynamicResource AccentButtonStyle}" />
-                                            <TextBox Text="{Binding AddTarget, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresse IP ou nom DNS" />
-                                        </DockPanel>
-                                        <TextBlock Margin="0,12,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding IdentifiedPrinter, Mode=OneWay}"
-                                                   Visibility="{Binding IdentifiedPrinter, Converter={StaticResource EmptyToVisibility}, ConverterParameter=invert}" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Connexion" />
-                                        <ComboBox ItemsSource="{Binding ConnectionModes}" SelectedIndex="{Binding AddMode}" AutomationProperties.Name="Connexion" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Pilote vérifié" />
-                                        <ComboBox ItemsSource="{Binding DriverOptions}" SelectedItem="{Binding SelectedDriverOption}" IsEnabled="{Binding HasPlan}"
-                                                  AutomationProperties.Name="Pilote vérifié" />
-                                        <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                                   Text="Ordre de préférence : pilote déjà présent, dépôt interne, Microsoft Update Catalog (WHQL, modèle exact puis universel du constructeur), pilote IPP de Windows. Chaque paquet est contrôlé (signature, modèle) avant installation." />
-                                    </StackPanel>
-                                </Border>
-                                <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionTitle}" Text="2. File d'impression" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Nom" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding AddName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom de la file d'impression" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Emplacement" />
-                                        <TextBox Text="{Binding AddLocation, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Emplacement" />
-                                        <CheckBox Margin="0,14,0,0" Content="Imprimante par défaut de l'utilisateur courant" IsChecked="{Binding AddDefault}" />
-                                        <CheckBox Margin="0,6,0,0" Content="Partager l'imprimante" IsChecked="{Binding AddShare}" />
-                                        <CheckBox Margin="0,6,0,0" Content="Imprimer une page de test" IsChecked="{Binding AddTestPage}" />
-                                        <WrapPanel Margin="0,16,0,0">
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Vérifier le pilote" Command="{Binding VerifyDriverCommand}"
-                                                    ToolTip="Télécharge et contrôle le paquet (signature, modèle) sans rien installer" />
-                                            <Button Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,6" Padding="16,6" Content="Installer" Command="{Binding InstallPrinterCommand}" />
-                                        </WrapPanel>
-                                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="{Binding AddResult, Mode=OneWay}" />
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </ScrollViewer>
-                    </TabItem>
-
-                    <TabItem Header="Pilotes et ports">
-                        <Grid Margin="0,14,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="1.4*" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="1*" />
-                            </Grid.RowDefinitions>
-                            <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                                <DockPanel>
-                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <CheckBox Content="Sauvegarder avant" IsChecked="{Binding CleanupBackup}" Margin="0,0,16,0" VerticalAlignment="Center" />
-                                        <Button Content="Nettoyer les éléments inutilisés…" Command="{Binding CleanupCommand}" Style="{DynamicResource AccentButtonStyle}" />
-                                    </StackPanel>
-                                    <StackPanel Margin="0,0,16,0">
-                                        <TextBlock FontWeight="SemiBold" Text="Nettoyage" />
-                                        <TextBlock Style="{StaticResource Hint}" Text="{Binding CleanupSummary, Mode=OneWay}" />
-                                        <TextBlock Style="{StaticResource Hint}" Text="Ports TCP/IP et pilotes tiers qu'aucune file n'utilise. Les pilotes de Windows ne sont jamais retirés ; les paquets restent dans le magasin de pilotes." />
-                                        <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding CleanupResult, Mode=OneWay}"
-                                                   Visibility="{Binding CleanupResult, Converter={StaticResource EmptyToVisibility}, ConverterParameter=invert}" />
-                                    </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <DataGrid Grid.Row="1" Style="{StaticResource Grid}" ItemsSource="{Binding Drivers}" AutomationProperties.Name="Pilotes d'impression">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Pilote" Binding="{Binding Name}" Width="2*" />
-                                    <DataGridTextColumn Header="Origine" Binding="{Binding Origin}" Width="90" />
-                                    <DataGridTextColumn Header="Fabricant" Binding="{Binding Manufacturer}" Width="1*" />
-                                    <DataGridTextColumn Header="Environnement" Binding="{Binding Environment}" Width="140" />
-                                    <DataGridTextColumn Header="Type" Binding="{Binding Version}" Width="60" />
-                                    <DataGridTextColumn Header="Utilisé par" Binding="{Binding UsedBy}" Width="1.6*" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <TextBlock Grid.Row="2" Style="{StaticResource SectionTitle}" Text="Ports TCP/IP" Margin="0,14,0,8" />
-                            <Grid Grid.Row="3">
-                                <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding Ports}" AutomationProperties.Name="Ports TCP/IP">
-                                    <DataGrid.Columns>
-                                        <DataGridTextColumn Header="Port" Binding="{Binding Name}" Width="1.2*" />
-                                        <DataGridTextColumn Header="Destination" Binding="{Binding Target}" Width="1.2*" />
-                                        <DataGridTextColumn Header="Utilisé par" Binding="{Binding UsedBy}" Width="2*" />
-                                    </DataGrid.Columns>
-                                </DataGrid>
-                                <TextBlock Style="{StaticResource Hint}" Margin="12,40,0,0" IsHitTestVisible="False"
-                                           Text="Aucun port TCP/IP d'imprimante sur ce poste."
-                                           Visibility="{Binding Ports.Count, Converter={StaticResource EmptyToVisibility}}" />
-                            </Grid>
-                        </Grid>
-                    </TabItem>
-                </TabControl>
-            </Grid>
-
-            <!-- ================================================== PROFILS -->
-            <Grid x:Name="ProfilesPage" Margin="32,26,32,16"
-                  Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=3}">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Profils de déploiement" />
-                    <TextBlock Style="{StaticResource PageSubtitle}"
-                               Text="Un profil décrit les imprimantes de tout le parc, avec des conditions par sous-réseau, nom de poste, site Active Directory ou unité d'organisation. Chaque poste n'installe que ce qui le concerne. Format compatible avec les profils de SpokaPilote." />
-                </StackPanel>
-                <TabControl x:Name="ProfileTabs" Grid.Row="1" SelectedIndex="{Binding ProfileTab}" AutomationProperties.Name="Profils">
-                    <!-- ····· éditeur -->
-                    <TabItem Header="Éditeur">
-                        <Grid Margin="0,14,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Grid Margin="0,0,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <WrapPanel>
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Nouveau" Command="{Binding NewProfileCommand}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Ouvrir…" Command="{Binding OpenProfileCommand}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Enregistrer" Command="{Binding SaveProfileCommand}" ToolTip="Enregistrer (Ctrl+S)" />
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Enregistrer sous…" Command="{Binding SaveProfileAsCommand}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Depuis ce poste" Command="{Binding ProfileFromThisPcCommand}"
-                                            ToolTip="Reprend les imprimantes réseau de ce poste (poste de référence)" />
-                                    <Button Style="{StaticResource ToolbarButton}" Content="Depuis la découverte" Command="{Binding AddDiscoveredToProfileCommand}"
-                                            ToolTip="Ajoute les imprimantes découvertes au groupe sélectionné" />
-                                </WrapPanel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Top" Margin="12,2,0,0">
-                                    <TextBlock HorizontalAlignment="Right" FontWeight="SemiBold" Text="{Binding ProfileStateLabel, Mode=OneWay}" />
-                                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource Hint}" Text="{Binding ProfileFileLabel, Mode=OneWay}"
-                                               TextTrimming="CharacterEllipsis" MaxWidth="300" ToolTip="{Binding ProfileFileLabel, Mode=OneWay}" />
-                                </StackPanel>
-                            </Grid>
-                            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
-                                <TextBlock Text="Nom du profil" VerticalAlignment="Center" Margin="0,0,12,0" />
-                                <TextBox Width="340" Text="{Binding ProfileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du profil" />
-                                <CheckBox Margin="20,0,0,0" VerticalAlignment="Center" IsChecked="{Binding RemoveUnlisted}"
-                                          Content="Retirer les imprimantes réseau non listées"
-                                          ToolTip="removeUnlisted : retire du poste les imprimantes TCP/IP et IPP absentes du profil. Testez d'abord en simulation." />
-                            </StackPanel>
-
-                            <Grid Grid.Row="2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="250" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="1.15*" />
-                                    <ColumnDefinition Width="12" />
-                                    <ColumnDefinition Width="1*" />
-                                </Grid.ColumnDefinitions>
-
-                                <!-- Groupes -->
-                                <Border Style="{StaticResource Card}" Padding="10,12">
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="Groupes" Margin="6,0,0,8" />
-                                        <WrapPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Ajouter" Command="{Binding AddGroupCommand}" AutomationProperties.Name="Ajouter un groupe" />
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Supprimer" Command="{Binding RemoveGroupCommand}" AutomationProperties.Name="Supprimer le groupe" />
-                                        </WrapPanel>
-                                        <ListBox ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}" BorderThickness="0" Background="Transparent"
-                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Groupes">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate DataType="{x:Type vm:ProfileGroupVM}">
-                                                    <StackPanel Margin="2,2">
-                                                        <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Style="{StaticResource Hint}" Text="{Binding ConditionSummary}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                                                        <TextBlock Style="{StaticResource Hint}" Text="{Binding CountLabel}" />
-                                                    </StackPanel>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </DockPanel>
-                                </Border>
-
-                                <!-- Imprimantes du groupe + conditions du groupe -->
-                                <DockPanel Grid.Column="2">
-                                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,12"
-                                            Visibility="{Binding IsGroupEditable, Converter={StaticResource BoolToVisibility}}">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                                <RowDefinition Height="Auto" />
-                                            </Grid.RowDefinitions>
-                                            <TextBlock Grid.ColumnSpan="2" FontWeight="SemiBold" Text="Groupe et conditions (toutes doivent être remplies)" Margin="0,0,0,6" />
-                                            <TextBlock Grid.Row="1" Text="Nom" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du groupe" />
-                                            <TextBlock Grid.Row="2" Text="Sous-réseaux" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.Subnets, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Sous-réseaux du groupe" ToolTip="10.1.0.0/16, 192.168.30.0/24" />
-                                            <TextBlock Grid.Row="3" Text="Noms de postes" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.ComputerNames, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Noms de postes du groupe" ToolTip="COMPTA-*, PC-??" />
-                                            <TextBlock Grid.Row="4" Text="Sauf postes" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="4" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.ExcludeComputerNames, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Postes exclus du groupe" ToolTip="*-TEST*" />
-                                            <TextBlock Grid.Row="5" Text="Sites AD" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="5" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.AdSites, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Sites Active Directory du groupe" ToolTip="PARIS, LYON-*" />
-                                            <TextBlock Grid.Row="6" Text="Unités d'org." VerticalAlignment="Center" Margin="0,3,12,3" />
-                                            <TextBox Grid.Row="6" Grid.Column="1" Margin="0,3" Text="{Binding SelectedGroup.OrganizationalUnits, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Unités d'organisation du groupe" ToolTip="OU=Paris,DC=corp,DC=local ; OU=Lyon (séparées par « ; »)" />
-                                        </Grid>
-                                    </Border>
-                                    <Border Style="{StaticResource Card}" Padding="12">
-                                        <DockPanel>
-                                            <DockPanel DockPanel.Dock="Top" Margin="2,0,0,8">
-                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                                    <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Ajouter" Command="{Binding AddEntryCommand}" AutomationProperties.Name="Ajouter une imprimante au groupe" />
-                                                    <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Retirer" Command="{Binding RemoveEntryCommand}" AutomationProperties.Name="Retirer l'imprimante du profil" />
-                                                </StackPanel>
-                                                <TextBlock Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" Text="{Binding SelectedGroup.DisplayName, Mode=OneWay}" />
-                                            </DockPanel>
-                                            <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding SelectedGroup.Entries}" SelectedItem="{Binding SelectedEntry}"
-                                                      SelectionMode="Single" AutomationProperties.Name="Imprimantes du groupe">
-                                                <DataGrid.Columns>
-                                                    <DataGridTextColumn Header="" Binding="{Binding DefaultMark}" Width="24" />
-                                                    <DataGridTextColumn Header="Nom" Binding="{Binding DisplayName}" Width="1.4*" />
-                                                    <DataGridTextColumn Header="Adresse" Binding="{Binding Target}" Width="1.2*" />
-                                                    <DataGridTextColumn Header="Condition" Binding="{Binding ConditionSummary}" Width="1*" />
-                                                </DataGrid.Columns>
-                                            </DataGrid>
-                                        </DockPanel>
-                                    </Border>
-                                </DockPanel>
-
-                                <!-- Imprimante sélectionnée -->
-                                <Border Grid.Column="4" Style="{StaticResource Card}" Padding="14,12">
-                                    <Grid>
-                                        <TextBlock Style="{StaticResource Hint}" Text="Sélectionnez une imprimante du groupe, ou ajoutez-en une."
-                                                   Visibility="{Binding HasSelectedEntry, Converter={StaticResource InverseBoolToVisibility}}" />
-                                        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedEntry, Converter={StaticResource BoolToVisibility}}">
-                                            <Grid DataContext="{Binding SelectedEntry}" Margin="0,0,16,0">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <TextBlock Grid.ColumnSpan="2" FontWeight="SemiBold" Text="Imprimante" Margin="0,0,0,6" />
-                                                <TextBlock Grid.Row="1" Text="Nom" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="1" Grid.Column="1" Margin="0,3" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom de la file d'impression" />
-                                                <TextBlock Grid.Row="2" Text="Adresse" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="2" Grid.Column="1" Margin="0,3" Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="Adresse IP ou nom DNS" ToolTip="Adresse IP ou nom DNS (recommandé : survit aux changements d'adresse)" />
-                                                <TextBlock Grid.Row="3" Text="ou connexion" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="3" Grid.Column="1" Margin="0,3" Text="{Binding SharedConnection, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="Connexion partagée" ToolTip="\\serveur\file : connexion partagée d'un serveur d'impression (à la place de l'adresse)" />
-                                                <TextBlock Grid.Row="4" Text="Modèle" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="4" Grid.Column="1" Margin="0,3" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="Modèle" ToolTip="Modèle exact : aide au choix du pilote si l'imprimante ne répond pas" />
-                                                <TextBlock Grid.Row="5" Text="Pilote" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="5" Grid.Column="1" Margin="0,3" Text="{Binding DriverName, UpdateSourceTrigger=PropertyChanged}"
-                                                         AutomationProperties.Name="Pilote imposé" ToolTip="Nom Windows exact du pilote ; vide : choix automatique vérifié" />
-                                                <TextBlock Grid.Row="6" Text="Connexion" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <ComboBox Grid.Row="6" Grid.Column="1" Margin="0,3" SelectedIndex="{Binding Protocol}"
-                                                          ItemsSource="{Binding DataContext.ConnectionChoices, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Protocole" />
-                                                <TextBlock Grid.Row="7" Text="Emplacement" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="7" Grid.Column="1" Margin="0,3" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Emplacement" />
-                                                <TextBlock Grid.Row="8" Text="Commentaire" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="8" Grid.Column="1" Margin="0,3" Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Commentaire" />
-                                                <TextBlock Grid.Row="9" Text="Partage" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <ComboBox Grid.Row="9" Grid.Column="1" Margin="0,3" SelectedIndex="{Binding Shared}"
-                                                          ItemsSource="{Binding DataContext.SharedChoices, RelativeSource={RelativeSource AncestorType=Window}}" AutomationProperties.Name="Partage" />
-                                                <CheckBox Grid.Row="10" Grid.Column="1" Margin="0,6" Content="Imprimante par défaut" IsChecked="{Binding SetDefault}"
-                                                          ToolTip="De l'utilisateur qui exécute le déploiement (ignoré pour le compte SYSTEM)" />
-                                                <TextBlock Grid.Row="11" Grid.ColumnSpan="2" FontWeight="SemiBold" Text="Conditions propres à cette imprimante" Margin="0,10,0,4" />
-                                                <TextBlock Grid.Row="12" Text="Sous-réseaux" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="12" Grid.Column="1" Margin="0,3" Text="{Binding Subnets, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Sous-réseaux de l'imprimante" />
-                                                <TextBlock Grid.Row="13" Text="Noms de postes" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="13" Grid.Column="1" Margin="0,3" Text="{Binding ComputerNames, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Noms de postes de l'imprimante" />
-                                                <TextBlock Grid.Row="14" Text="Sites AD" VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="14" Grid.Column="1" Margin="0,3" Text="{Binding AdSites, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Sites Active Directory de l'imprimante" />
-                                                <TextBlock Grid.Row="15" Text="Unités d'org." VerticalAlignment="Center" Margin="0,3,12,3" />
-                                                <TextBox Grid.Row="15" Grid.Column="1" Margin="0,3" Text="{Binding OrganizationalUnits, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Unités d'organisation de l'imprimante" />
-                                            </Grid>
-                                        </ScrollViewer>
-                                    </Grid>
-                                </Border>
-                            </Grid>
-
-                            <Border Grid.Row="3" Style="{StaticResource Card}" Margin="0,12,0,0" Padding="14,10"
-                                    Visibility="{Binding ValidationMessages.Count, Converter={StaticResource EmptyToVisibility}, ConverterParameter=invert}">
-                                <ItemsControl ItemsSource="{Binding ValidationMessages}" MaxHeight="96" AutomationProperties.Name="Contrôle du profil">
-                                    <ItemsControl.Template>
-                                        <ControlTemplate><ScrollViewer VerticalScrollBarVisibility="Auto"><ItemsPresenter /></ScrollViewer></ControlTemplate>
-                                    </ItemsControl.Template>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,1" /></DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
-                        </Grid>
-                    </TabItem>
-
-                    <!-- ····· simulation et application -->
-                    <TabItem Header="Simulation et application">
-                        <Grid Margin="0,14,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.35*" />
-                                <ColumnDefinition Width="12" />
-                                <ColumnDefinition Width="1*" />
-                            </Grid.ColumnDefinitions>
-                            <DockPanel>
-                                <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,12">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Profil à appliquer à ce poste" />
-                                        <RadioButton GroupName="Source" Content="Profil ouvert dans l'éditeur" IsChecked="{Binding UseEditorProfile}" />
-                                        <RadioButton GroupName="Source" Margin="0,6,0,0" Content="Fichier, partage, URL HTTPS ou « console »" IsChecked="{Binding UseSourceProfile}" />
-                                        <DockPanel Margin="28,6,0,0" IsEnabled="{Binding UseSourceProfile}">
-                                            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Parcourir…" Command="{Binding BrowseSourceCommand}" />
-                                            <TextBox Text="{Binding DeploySource, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Source du profil"
-                                                     ToolTip="\\srv\deploiement\imprimantes.json · https://intranet/imprimantes.json · console" />
-                                        </DockPanel>
-                                        <CheckBox Margin="0,12,0,0" Content="Retirer aussi les imprimantes réseau non listées" IsChecked="{Binding DeployRemoveUnlisted}" />
-                                        <WrapPanel Margin="0,14,0,0">
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Simuler sur ce poste" Command="{Binding SimulateCommand}"
-                                                    ToolTip="Aucun changement : indique ce qui serait créé, corrigé ou retiré" />
-                                            <Button Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,6" Padding="16,6" Content="Appliquer à ce poste…" Command="{Binding ApplyCommand}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock DockPanel.Dock="Top" Margin="2,0,0,8" TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding DeploySummary, Mode=OneWay}" />
-                                <Grid>
-                                    <DataGrid Style="{StaticResource Grid}" ItemsSource="{Binding DeployResults}" AutomationProperties.Name="Résultat du déploiement">
-                                        <DataGrid.Columns>
-                                            <DataGridTextColumn Header="" Binding="{Binding Symbol}" Width="28" />
-                                            <DataGridTextColumn Header="Imprimante" Binding="{Binding Name}" Width="1.2*" />
-                                            <DataGridTextColumn Header="Résultat" Binding="{Binding Status}" Width="120" />
-                                            <DataGridTextColumn Header="Détail" Binding="{Binding Detail}" Width="2*" />
-                                        </DataGrid.Columns>
-                                    </DataGrid>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="12,44,12,0" IsHitTestVisible="False" TextAlignment="Center"
-                                               Text="Lancez une simulation : rien n'est modifié, chaque imprimante applicable est comparée à ce poste (créée, à jour, mise à jour, retirée)."
-                                               Visibility="{Binding DeployResults.Count, Converter={StaticResource EmptyToVisibility}}" />
-                                </Grid>
-                            </DockPanel>
-                            <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Tester pour un autre poste" />
-                                    <TextBlock Style="{StaticResource Hint}" Text="Quelles imprimantes du profil ouvert recevrait un poste donné ? Aucune action sur ce poste." />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Nom du poste" />
-                                    <TextBox Text="{Binding TestComputer, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom du poste testé" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Adresses IP" />
-                                    <TextBox Text="{Binding TestAddresses, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresses IP du poste testé" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Site Active Directory" />
-                                    <TextBox Text="{Binding TestSite, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Site Active Directory du poste testé" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Nom distinctif du poste (OU)" />
-                                    <TextBox Text="{Binding TestOu, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Nom distinctif du poste testé"
-                                             ToolTip="CN=PC-LYON-12,OU=Postes,OU=Lyon,DC=corp,DC=local" />
-                                    <Button Margin="0,14,0,0" HorizontalAlignment="Left" Content="Tester" Command="{Binding TestContextCommand}" />
-                                    <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Text="{Binding TestResult, Mode=OneWay}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </TabItem>
-
-                    <!-- ····· automatisation -->
-                    <TabItem Header="Automatisation">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
-                            <Grid MaxWidth="1100" HorizontalAlignment="Left">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="1.2*" />
-                                    <ColumnDefinition Width="16" />
-                                    <ColumnDefinition Width="1*" />
-                                </Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource Card}" VerticalAlignment="Top">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionTitle}" Text="Déploiement automatique sur ce poste" />
-                                        <TextBlock Style="{StaticResource Hint}"
-                                                   Text="Tâche planifiée Windows exécutée en compte SYSTEM : applique le profil à chaque déclenchement (idempotent : une imprimante conforme n'est pas touchée). Journal de chaque exécution dans %ProgramData%\SpokaPrint\Logs." />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Profil (partage, URL HTTPS ou « console »)" />
-                                        <DockPanel>
-                                            <Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="Parcourir…" Command="{Binding BrowseScheduleSourceCommand}" />
-                                            <TextBox Text="{Binding ScheduleSource, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Profil de la tâche planifiée"
-                                                     ToolTip="\\srv\deploiement\imprimantes.json : le compte ordinateur doit pouvoir lire le partage" />
-                                        </DockPanel>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Déclencheurs" />
-                                        <CheckBox Content="Au démarrage du poste" IsChecked="{Binding ScheduleAtStartup}" />
-                                        <CheckBox Margin="0,6,0,0" Content="À l'ouverture de session" IsChecked="{Binding ScheduleAtLogon}" />
-                                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                            <CheckBox Content="Chaque jour à" IsChecked="{Binding ScheduleDailyEnabled}" VerticalAlignment="Center" />
-                                            <TextBox Width="70" Margin="8,0,0,0" Text="{Binding ScheduleDaily, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding ScheduleDailyEnabled}"
-                                                     AutomationProperties.Name="Heure quotidienne" />
-                                            <TextBlock Margin="12,0,8,0" VerticalAlignment="Center" Text="+ jusqu'à" />
-                                            <TextBox Width="50" Text="{Binding ScheduleRandomDelay, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding ScheduleDailyEnabled}"
-                                                     AutomationProperties.Name="Délai aléatoire en minutes" />
-                                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="min aléatoires" />
-                                        </StackPanel>
-                                        <CheckBox Margin="0,12,0,0" Content="Retirer les imprimantes réseau non listées" IsChecked="{Binding ScheduleRemoveUnlisted}" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Dossier des rapports (facultatif)" />
-                                        <TextBox Text="{Binding ScheduleReportFolder, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Dossier des rapports"
-                                                 ToolTip="\\srv\rapports : chaque poste y dépose POSTE.json (consolidation : spokaprint report)" />
-                                        <WrapPanel Margin="0,16,0,0">
-                                            <Button Style="{DynamicResource AccentButtonStyle}" Margin="0,0,8,6" Padding="16,6" Content="Activer" Command="{Binding EnableScheduleCommand}" />
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Exécuter maintenant" Command="{Binding RunScheduleCommand}" />
-                                            <Button Style="{StaticResource ToolbarButton}" Content="Désactiver" Command="{Binding DisableScheduleCommand}" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                                <StackPanel Grid.Column="2">
-                                    <Border Style="{StaticResource Card}">
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource SectionTitle}" Text="État" />
-                                            <TextBlock TextWrapping="Wrap" Text="{Binding ScheduleStatus, Mode=OneWay}" />
-                                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{Binding ScheduleTaskName, Mode=OneWay}" />
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource SectionTitle}" Text="Pour tout le parc (GPO, Intune, RMM)" />
-                                            <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
-                                                       Text="Après l'installation silencieuse de SpokaPrint, exécutez cette commande en administrateur (ou en SYSTEM) sur chaque poste :" />
-                                            <TextBox IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Text="{Binding ScheduleCommandLine, Mode=OneWay}"
-                                                     AutomationProperties.Name="Commande équivalente" />
-                                            <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                                       Text="Codes de sortie : 0 succès · 1 erreur · 2 échec partiel · 3010 redémarrage requis. Imprimante par défaut et connexions partagées \\serveur\file : propres à chaque utilisateur, ignorées en SYSTEM." />
-                                        </StackPanel>
-                                    </Border>
-                                </StackPanel>
-                            </Grid>
-                        </ScrollViewer>
-                    </TabItem>
-                </TabControl>
-            </Grid>
-
-            <!-- ================================================== PARAMÈTRES -->
-            <ScrollViewer x:Name="SettingsPage" VerticalScrollBarVisibility="Auto"
-                          Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=4}">
-                <StackPanel Margin="32,26,32,24" MaxWidth="1100" HorizontalAlignment="Left">
-                    <TextBlock Style="{StaticResource PageTitle}" Text="Paramètres" />
-                    <TextBlock Style="{StaticResource PageSubtitle}"
-                               Text="Les réglages du poste sont dans %ProgramData%\SpokaPrint (spokaprint.json, settings.json) : déployables par GPO ou Intune. La langue et le thème sont propres à chaque utilisateur." />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="1*" />
-                            <ColumnDefinition Width="16" />
-                            <ColumnDefinition Width="1*" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Interface" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Langue" Margin="0,0,0,4" />
-                                    <ComboBox ItemsSource="{Binding LanguageChoices}" SelectedIndex="{Binding LanguageIndex}" AutomationProperties.Name="Langue" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Thème" />
-                                    <ComboBox ItemsSource="{Binding ThemeChoices}" SelectedIndex="{Binding ThemeIndex}" AutomationProperties.Name="Thème" />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Découverte" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Communauté SNMP (lecture seule)" Margin="0,0,0,4" />
-                                    <TextBox Text="{Binding SnmpCommunity, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Communauté SNMP" />
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="12" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Adresses en parallèle" />
-                                            <TextBox Text="{Binding ScanParallelism, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresses en parallèle" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Délai par port (ms)" />
-                                            <TextBox Text="{Binding ConnectTimeout, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Délai de connexion en millisecondes" />
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Séparateur CSV" />
-                                            <ComboBox ItemsSource="{Binding DelimiterChoices}" SelectedIndex="{Binding DelimiterIndex}" AutomationProperties.Name="Séparateur CSV" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="Par défaut : 64 adresses à la fois, 800 ms par port. Réduisez sur un lien lent ou surveillé par une sonde." />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Console centrale (facultatif)" />
-                                    <TextBlock Style="{StaticResource Hint}" Text="Profil publié par la console SpokaPilote (source « console ») : GET /api/printer-profile, HTTPS obligatoire." />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Adresse de la console" />
-                                    <TextBox Text="{Binding ServerUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Adresse de la console" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Jeton d'enrôlement" />
-                                    <TextBox Text="{Binding ServerToken, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Jeton d'enrôlement" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <Border Style="{StaticResource Card}">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Sources de pilotes" />
-                                    <CheckBox Content="Microsoft Update Catalog (pilotes WHQL)" IsChecked="{Binding UseMicrosoftCatalog}"
-                                              ToolTip="Modèle exact, puis pilote universel du constructeur" />
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Dépôts de pilotes internes" />
-                                    <ListBox ItemsSource="{Binding RepositoryPaths}" SelectedItem="{Binding SelectedRepository}" Height="84" AutomationProperties.Name="Dépôts de pilotes internes" />
-                                    <WrapPanel Margin="0,8,0,0">
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Ajouter…" Command="{Binding AddRepositoryCommand}" AutomationProperties.Name="Ajouter un dépôt" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Retirer" Command="{Binding RemoveRepositoryCommand}" AutomationProperties.Name="Retirer le dépôt" />
-                                    </WrapPanel>
-                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Catalogue d'imprimantes de l'organisation (URL HTTPS, facultatif)" />
-                                    <TextBox Text="{Binding PrinterCatalogUrl, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Catalogue d'imprimantes de l'organisation" />
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
-                                               Text="Tout pilote est contrôlé avant installation : source approuvée, signature valide, correspondance avec le modèle." />
-                                </StackPanel>
-                            </Border>
-                            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="À propos" />
-                                    <TextBlock FontWeight="SemiBold" Text="{Binding VersionLabel, Mode=OneWay}" />
-                                    <TextBlock Style="{StaticResource Hint}" Text="Licence MIT · mises à jour : Releases GitHub de SpokaPrint, vérifiées (taille et SHA-256)." />
-                                    <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0" Text="{Binding DataLocation, Mode=OneWay}" />
-                                    <WrapPanel Margin="0,12,0,0">
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Rechercher une mise à jour" Command="{Binding CheckUpdateCommand}" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Dossier des données" Command="{Binding OpenDataFolderCommand}" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Journaux" Command="{Binding OpenLogsCommand}" />
-                                        <Button Style="{StaticResource ToolbarButton}" Content="Guide" Command="{Binding OpenUrlCommand}"
-                                                CommandParameter="https://github.com/Spokator/SpokaPrint/blob/main/docs/GUIDE.md" />
-                                    </WrapPanel>
-                                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding UpdateStatus, Mode=OneWay}" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </Grid>
-                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                        <Button Style="{DynamicResource AccentButtonStyle}" Padding="20,7" Content="Enregistrer" Command="{Binding SaveSettingsCommand}" />
-                        <TextBlock Margin="16,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding SettingsNote, Mode=OneWay}" />
-                    </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
+            <views:HomeView x:Name="HomeView" Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=0}" />
+            <views:AddPrinterView x:Name="AddView" Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=1}" />
+            <views:NetworkView x:Name="NetworkView" Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=2}" />
+            <views:DeployView x:Name="DeployView" Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=3}" />
+            <views:SettingsView x:Name="SettingsView" Visibility="{Binding SelectedPage, Converter={StaticResource IndexToVisibility}, ConverterParameter=4}" />
         </Grid>
 
         <!-- ====================================================== BARRE D'ÉTAT -->
         <Border Grid.Row="1" Grid.ColumnSpan="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" Padding="16,7">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Annuler" Command="{Binding CancelCommand}" Padding="12,3"
-                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="Annuler l'opération en cours" />
                 <ProgressBar DockPanel.Dock="Right" Width="200" Height="4" Margin="12,0" VerticalAlignment="Center" IsIndeterminate="{Binding IsBusy, Mode=OneWay}"
                              Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="Opération en cours" />
                 <TextBlock VerticalAlignment="Center" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"

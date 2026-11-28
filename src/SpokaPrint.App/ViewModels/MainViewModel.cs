@@ -15,11 +15,14 @@ namespace SpokaPrint.App.ViewModels;
 
 /// <summary>
 /// Fenêtre principale : navigation, état global (occupé, progression, annulation), droits, mise à jour.
-/// Chaque page a son fichier (MainViewModel.Home.cs, .Discovery.cs, .LocalPrinters.cs, .Profiles.cs, .Settings.cs).
+/// Chaque page a son fichier : MainViewModel.Home.cs (accueil, mes imprimantes), .AddWizard.cs (assistant « Ajouter
+/// une imprimante »), .Discovery.cs (imprimantes du réseau), .Profiles.cs (déployer sur plusieurs postes),
+/// .LocalPrinters.cs et .Settings.cs (paramètres, informations sur ce poste, nettoyage).
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject
 {
-    public const int HomePage = 0, DiscoveryPage = 1, LocalPage = 2, ProfilesPage = 3, SettingsPage = 4;
+    /// <summary>Pages, dans l'ordre de la navigation (Ctrl+1 à Ctrl+5).</summary>
+    public const int HomePage = 0, AddPage = 1, NetworkPage = 2, DeployPage = 3, SettingsPage = 4;
 
     private CancellationTokenSource? _cts;
 
@@ -30,12 +33,21 @@ public sealed partial class MainViewModel : ObservableObject
         IsAdmin = Elevation.IsAdministrator();
         IsDemo = App.HasFlag("--demo");
         CancelCommand = new RelayCommand(() => _cts?.Cancel(), () => IsBusy);
-        RelaunchAsAdminCommand = new RelayCommand(RelaunchAsAdmin, () => !IsAdmin);
+        RelaunchAsAdminCommand = new RelayCommand(() => RelaunchAsAdmin(), () => !IsAdmin);
         NavigateCommand = new RelayCommand(p => { if (int.TryParse(p?.ToString(), out var i)) SelectedPage = i; return Task.CompletedTask; });
         OpenUrlCommand = new RelayCommand(p => { if (p is string url) OpenPath(url); return Task.CompletedTask; });
+        OpenHelpCommand = new RelayCommand(() => OpenPath(SpokaPrintProduct.DocumentationUrl));
+        // « 4:SettingsCleanup » : page 4, section SettingsCleanup.
+        ShowSectionCommand = new RelayCommand(p =>
+        {
+            var parts = (p?.ToString() ?? "").Split(':', 2);
+            if (parts.Length == 2 && int.TryParse(parts[0], out var page)) ShowSection(page, parts[1]);
+            return Task.CompletedTask;
+        });
         InitializeHome();
         InitializeDiscovery();
         InitializeLocalPrinters();
+        InitializeWizard();
         InitializeProfiles();
         InitializeSettings();
         Log.Subscribe(e =>
@@ -56,7 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Mode démonstration (--demo) : données d'exemple fictives, pour les captures et la formation.</summary>
     public bool IsDemo { get; }
     public string VersionLabel => SpokaPrintProduct.VersionLabel;
-    public string AdminLabel => IsAdmin ? Loc.T("Administrateur") : Loc.T("Lecture et simulation");
+    public string AdminLabel => IsAdmin ? Loc.T("Administrateur") : Loc.T("Sans droits administrateur");
     public ObservableCollection<string> Warnings { get; } = new();
 
     // ------------------------------------------------------------------ navigation
@@ -67,18 +79,30 @@ public sealed partial class MainViewModel : ObservableObject
         get => _selectedPage;
         set
         {
+            var previous = _selectedPage;
             if (!Set(ref _selectedPage, value)) return;
-            PageChanged(value);
+            PageChanged(previous, value);
         }
     }
 
     public RelayCommand NavigateCommand { get; }
     public RelayCommand OpenUrlCommand { get; }
+    public RelayCommand OpenHelpCommand { get; }
+    public RelayCommand ShowSectionCommand { get; }
 
-    private void PageChanged(int page)
+    /// <summary>Demande à la vue d'afficher une section d'une page (nom de l'élément : « DeployVerify »…).</summary>
+    public event Action<string>? SectionRequested;
+    public void ShowSection(int page, string section)
     {
-        if (page == LocalPage && LocalInventory is null && !IsBusy) _ = RefreshLocalAsync();
-        if (page == ProfilesPage && !_scheduleLoaded) _ = RefreshScheduleAsync();
+        SelectedPage = page;
+        SectionRequested?.Invoke(section);
+    }
+
+    private void PageChanged(int previous, int page)
+    {
+        if (page == DeployPage && !_scheduleLoaded) _ = RefreshScheduleAsync();
+        // L'assistant démarre seul (recherche automatique) quand on y arrive depuis une autre page.
+        if (page == AddPage && previous != AddPage && !_wizardOpening) StartWizard();
     }
 
     /// <summary>F5 : actualise la page affichée.</summary>
@@ -87,9 +111,10 @@ public sealed partial class MainViewModel : ObservableObject
         switch (SelectedPage)
         {
             case HomePage: _ = RefreshHomeAsync(); break;
-            case DiscoveryPage: if (DiscoverCommand.CanExecute(null)) DiscoverCommand.Execute(null); break;
-            case LocalPage: if (RefreshLocalCommand.CanExecute(null)) RefreshLocalCommand.Execute(null); break;
-            case ProfilesPage: _ = RefreshScheduleAsync(); break;
+            case AddPage: if (WizardStep == 0 && WizardSearchCommand.CanExecute(null)) WizardSearchCommand.Execute(null); break;
+            case NetworkPage: if (DiscoverCommand.CanExecute(null)) DiscoverCommand.Execute(null); break;
+            case DeployPage: _ = RefreshScheduleAsync(); break;
+            case SettingsPage: if (RefreshLocalCommand.CanExecute(null)) RefreshLocalCommand.Execute(null); break;
         }
     }
 
@@ -136,12 +161,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     private IProgress<string> StatusProgress() => new Progress<string>(m => Status = m);
 
-    /// <summary>Action réservée aux administrateurs : propose de relancer SpokaPrint avec élévation.</summary>
+    /// <summary>
+    /// Action réservée aux administrateurs : explique pourquoi et propose de relancer SpokaPrint avec élévation.
+    /// En mode démonstration, aucune action ne modifie le poste (même en administrateur) : false, avec un message ;
+    /// les actions simulées en démonstration le font avant d'appeler cette méthode.
+    /// </summary>
     private bool EnsureAdmin(string action)
     {
+        if (IsDemo) { Status = DemoNotice; return false; }
         if (IsAdmin) return true;
         if (App.IsScreenshotMode) return false;
-        if (MessageBox.Show(Loc.F("{0} nécessite les droits administrateur.\n\nRelancer SpokaPrint en administrateur ?", Loc.T(action)),
+        if (MessageBox.Show(Loc.F("{0} demande les droits administrateur.\n\nSpokaPrint va se relancer et Windows vous demandera l'autorisation. Continuer ?", Loc.T(action)),
                 "SpokaPrint", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
             RelaunchAsAdmin();
         return false;
@@ -150,16 +180,34 @@ public sealed partial class MainViewModel : ObservableObject
     private static bool Confirm(string message, MessageBoxImage image = MessageBoxImage.Question) =>
         !App.IsScreenshotMode && MessageBox.Show(message, "SpokaPrint", MessageBoxButton.YesNo, image, MessageBoxResult.No) == MessageBoxResult.Yes;
 
-    private void RelaunchAsAdmin()
+    /// <summary>Message affiché à la place d'une modification du poste en mode démonstration.</summary>
+    private string DemoNotice => Loc.T("Mode démonstration : rien n'a été modifié sur ce poste.");
+
+    /// <summary>
+    /// Relance SpokaPrint en administrateur (Windows demande l'autorisation). <paramref name="arguments"/> permet de
+    /// reprendre là où l'utilisateur en était (assistant « Ajouter une imprimante »). false si l'élévation est refusée.
+    /// </summary>
+    private bool RelaunchAsAdmin(IEnumerable<string>? arguments = null)
     {
+        if (App.IsScreenshotMode) return false;
         try
         {
-            Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            var args = (arguments ?? Enumerable.Empty<string>()).ToList();
+            if (Loc.Language is { } lang && App.Argument("--lang") is not null) { args.Add("--lang"); args.Add(lang); }
+            Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                Arguments = SpokaPilote.Core.Install.MaintenanceScheduler.JoinArguments(args),
+            });
             Application.Current.Shutdown();
+            return true;
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            // élévation refusée
+            // élévation refusée par l'utilisateur
+            Status = Loc.T("Autorisation administrateur refusée : rien n'a été modifié.");
+            return false;
         }
     }
 
