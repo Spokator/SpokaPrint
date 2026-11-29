@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 1.2.0 — 30/11/2026
+
+Moteur **SpokaPilote 4.2.0**.
+
+- **Mises à jour sur un grand parc** : la vérification suit la source configurée (GitHub, console centrale ou partage
+  interne avec `SHA256SUMS`), respecte la limite de GitHub (un poste à jour ne l'interroge plus à chaque démarrage)
+  et n'accepte qu'une empreinte vérifiable ; `spokaprint self-update --check` indique clairement pourquoi une mise à jour
+  ne peut pas être installée.
+- Moteur partagé : catalogues Dell par modèle, vérifications de confiance renforcées.
+
 ## 1.1.0 — 28/11/2026
 
 Refonte de l'interface **par tâches** : ajouter une imprimante devient évident, les outils du parc restent à un clic.

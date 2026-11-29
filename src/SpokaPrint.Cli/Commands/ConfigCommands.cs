@@ -83,9 +83,17 @@ internal static partial class Program
 
     private static async Task<int> SelfUpdateAsync(Args a, CancellationToken ct)
     {
-        WriteLine($"Version installée : {SpokaPrintProduct.Version.ToString(3)} — recherche sur github.com/{SpokaPrintProduct.Repository}...", ConsoleColor.White);
-        var update = await UpdateChecker.CheckAsync(SpokaPrintProduct.Version, SpokaPrintProduct.Repository, ct);
-        if (update is null) { WriteLine("SpokaPrint est à jour.", ConsoleColor.Green); return ExitCodes.Ok; }
+        WriteLine($"Version installée : {SpokaPrintProduct.Version.ToString(3)} — recherche de la dernière version...", ConsoleColor.White);
+        // Moteur 4.2 : source configurée (GitHub, console ou partage interne) ; une mise à jour dont l'empreinte ne peut
+        // pas être vérifiée est signalée et jamais téléchargée.
+        var result = await UpdateChecker.CheckForUpdatesAsync(SpokaPrintProduct.Version, automatic: false, ct);
+        var update = result.Blocked ? null : result.Update;
+        if (update is null)
+        {
+            WriteLine(result.Status == UpdateCheckStatus.UpToDate ? "SpokaPrint est à jour." : result.Message,
+                result.Status == UpdateCheckStatus.UpToDate ? ConsoleColor.Green : ConsoleColor.Yellow);
+            return result.Status == UpdateCheckStatus.UpToDate ? ExitCodes.Ok : ExitCodes.Error;
+        }
         WriteLine($"Nouvelle version : {update.Version.ToString(3)} — {update.ReleaseUrl}", ConsoleColor.Cyan);
         if (a.Flag("check")) return ExitCodes.Ok;
         if (!Elevation.IsAdministrator()) { WriteLine("La mise à jour nécessite une console administrateur.", ConsoleColor.Red); return ExitCodes.Error; }

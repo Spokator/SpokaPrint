@@ -250,8 +250,13 @@ public sealed partial class MainViewModel : ObservableObject
     {
         try
         {
-            AvailableUpdate = await UpdateChecker.CheckAsync(SpokaPrintProduct.Version, SpokaPrintProduct.Repository);
-            UpdateStatus = AvailableUpdate is null ? Loc.T("SpokaPrint est à jour.") : UpdateLabel;
+            // Moteur 4.2 : source configurée (GitHub, console ou partage interne), intervalle et étalement respectés au
+            // démarrage (pas de requête GitHub à chaque lancement sur un grand parc), empreinte vérifiable exigée.
+            var result = await UpdateChecker.CheckForUpdatesAsync(SpokaPrintProduct.Version, automatic: !manual);
+            AvailableUpdate = result.Blocked ? null : result.Update;
+            UpdateStatus = AvailableUpdate is not null ? UpdateLabel
+                : result.Status == UpdateCheckStatus.UpToDate ? Loc.T("SpokaPrint est à jour.")
+                : manual ? result.Message : UpdateStatus;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException)
         {
