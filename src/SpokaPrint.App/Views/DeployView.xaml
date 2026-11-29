@@ -371,6 +371,17 @@
                     <Border Style="{StaticResource Card}" VerticalAlignment="Top">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SectionTitle}" Text="Déploiement automatique sur ce poste" />
+                            <!-- Édition Microsoft Store : pas de tâche SYSTEM (le dossier du paquet change à chaque mise à jour). -->
+                            <Border Style="{StaticResource InfoBarWarning}" Margin="0,0,0,12" Visibility="{Binding IsStoreEdition, Converter={StaticResource BoolToVisibility}}">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE946;" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding StoreScheduleMessage, Mode=OneWay}" />
+                                        <Button Style="{StaticResource ToolbarButton}" Margin="0,8,0,0" HorizontalAlignment="Left" Content="Télécharger l'édition classique"
+                                                Command="{Binding OpenClassicInstallerCommand}" AutomationProperties.Name="Télécharger l'édition classique de SpokaPrint" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <TextBlock Style="{StaticResource Hint}" ToolTip="%ProgramData%\SpokaPrint\Logs"
                                        Text="Tâche planifiée Windows, exécutée par le compte SYSTEM. Chaque exécution laisse un journal (Paramètres → À propos → Journaux)." />
                             <TextBlock Style="{StaticResource FieldLabel}" Text="Profil à appliquer (partage, adresse HTTPS ou « console »)" />

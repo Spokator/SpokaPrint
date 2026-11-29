@@ -65,7 +65,7 @@ public sealed partial class MainViewModel
         if (s is null || !s.Exists)
         {
             ScheduleValue = Loc.T("Inactif");
-            ScheduleDetail = Loc.T("aucune tâche de déploiement sur ce poste");
+            ScheduleDetail = DeployScheduler.IsAvailable ? Loc.T("aucune tâche de déploiement sur ce poste") : Loc.T("édition classique uniquement");
             DeployCardDetail = Loc.T("Une même liste d'imprimantes pour tout un site ou tout le parc.") + " " + Loc.T("Déploiement automatique : inactif sur ce poste.");
             return;
         }

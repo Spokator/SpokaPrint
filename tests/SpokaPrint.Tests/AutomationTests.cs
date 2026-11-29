@@ -10,6 +10,8 @@ using SpokaPrint.Engine.Profiles;
 
 namespace SpokaPrint.Tests;
 
+// Même collection que StoreEditionTests : l'édition simulée (statique) ne doit pas fausser ces tests en parallèle.
+[Collection(StoreEditionTests.Collection)]
 public class DeploySchedulerTests
 {
     private static DeployScheduleOptions Options(string source = @"\\srv\deploiement\imprimantes.json") => new() { ProfileSource = source };

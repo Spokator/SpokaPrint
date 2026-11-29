@@ -15,6 +15,11 @@ internal static partial class Program
         {
             case "enable" or "activer":
             {
+                if (!DeployScheduler.IsAvailable)
+                {
+                    WriteLine("✗ " + StoreEdition.ScheduleRefusal, ConsoleColor.Red);
+                    return ExitCodes.Error;
+                }
                 var source = a.Value("profile") ?? a.Positional(1);
                 if (string.IsNullOrWhiteSpace(source)) throw new ArgumentException("Indiquez le profil : --profile <\\\\srv\\partage\\profil.json | https://... | console>.");
                 var anyTrigger = a.Flag("at-startup") || a.Flag("at-logon") || a.Value("daily") is not null;

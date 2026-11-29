@@ -223,10 +223,19 @@
                 <Border x:Name="SettingsAbout" Style="{StaticResource Card}" Margin="0,16,0,0">
                     <StackPanel>
                         <TextBlock Style="{StaticResource SectionTitle}" Text="À propos" />
-                        <TextBlock FontWeight="SemiBold" Text="{Binding VersionLabel, Mode=OneWay}" />
-                        <TextBlock Style="{StaticResource Hint}" Text="Licence MIT · mises à jour : Releases GitHub de SpokaPrint, vérifiées (taille et SHA-256)." />
+                        <TextBlock FontWeight="SemiBold">
+                            <Run Text="{Binding VersionLabel, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding EditionLabel, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource Hint}" Text="Licence MIT · mises à jour : Releases GitHub de SpokaPrint, vérifiées (taille et SHA-256)."
+                                   Visibility="{Binding IsClassicEdition, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{Binding StoreUpdateMessage, Mode=OneWay}"
+                                   Visibility="{Binding IsStoreEdition, Converter={StaticResource BoolToVisibility}}" />
                         <WrapPanel Margin="0,12,0,0">
-                            <Button Style="{StaticResource ToolbarButton}" Content="Rechercher une mise à jour" Command="{Binding CheckUpdateCommand}" />
+                            <Button Style="{StaticResource ToolbarButton}" Content="Rechercher une mise à jour" Command="{Binding CheckUpdateCommand}"
+                                    Visibility="{Binding IsClassicEdition, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Style="{StaticResource ToolbarButton}" Content="Ouvrir dans le Microsoft Store" Command="{Binding OpenStoreCommand}"
+                                    Visibility="{Binding IsStoreEdition, Converter={StaticResource BoolToVisibility}}"
+                                    AutomationProperties.Name="Ouvrir la page de SpokaPrint dans le Microsoft Store" />
                             <Button Style="{StaticResource ToolbarButton}" Content="Dossier des données" Command="{Binding OpenDataFolderCommand}" />
                             <Button Style="{StaticResource ToolbarButton}" Content="Journaux" Command="{Binding OpenLogsCommand}" AutomationProperties.Name="Ouvrir le dossier des journaux" />
                             <Button Style="{StaticResource ToolbarButton}" Content="Guide d'utilisation (F1)" Command="{Binding OpenHelpCommand}" />

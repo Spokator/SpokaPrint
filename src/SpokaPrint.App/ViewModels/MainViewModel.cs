@@ -240,6 +240,17 @@ public sealed partial class MainViewModel : ObservableObject
         private set { Set(ref _update, value); OnPropertyChanged(nameof(HasUpdate)); OnPropertyChanged(nameof(UpdateLabel)); }
     }
     public bool HasUpdate => AvailableUpdate is not null;
+
+    /// <summary>Édition Microsoft Store (paquet MSIX) : mises à jour par le Store, pas de tâche planifiée SYSTEM.</summary>
+    public bool IsStoreEdition => StoreEdition.IsStoreEdition;
+    public bool IsClassicEdition => !IsStoreEdition;
+    public string EditionLabel => IsStoreEdition ? Loc.T("Édition Microsoft Store") : Loc.T("Édition classique");
+    public string StoreUpdateMessage => Loc.T(StoreEdition.UpdateMessage);
+    public string StoreScheduleMessage => Loc.T(StoreEdition.ScheduleRefusal);
+
+    private RelayCommand? _openStore, _openClassicInstaller;
+    public RelayCommand OpenStoreCommand => _openStore ??= new RelayCommand(() => OpenPath(StoreEdition.StoreLink));
+    public RelayCommand OpenClassicInstallerCommand => _openClassicInstaller ??= new RelayCommand(() => OpenPath(StoreEdition.ClassicInstallerUrl));
     public string UpdateLabel => AvailableUpdate is null ? "" : Loc.F("SpokaPrint {0} est disponible.", AvailableUpdate.Version.ToString(3));
 
     private string _updateStatus = "";
@@ -248,6 +259,13 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Vérification discrète au démarrage (Releases de github.com/Spokator/SpokaPrint uniquement).</summary>
     public async Task CheckForUpdateAsync(bool manual = false)
     {
+        if (IsStoreEdition)
+        {
+            // Le Microsoft Store met SpokaPrint à jour : aucune requête vers GitHub, aucun installeur téléchargé.
+            AvailableUpdate = null;
+            UpdateStatus = StoreUpdateMessage;
+            return;
+        }
         try
         {
             // Moteur 4.2 : source configurée (GitHub, console ou partage interne), intervalle et étalement respectés au
@@ -271,7 +289,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task InstallUpdateAsync()
     {
-        if (AvailableUpdate is not { } update) return;
+        if (IsStoreEdition || AvailableUpdate is not { } update) return;
         if (!EnsureAdmin("La mise à jour de SpokaPrint")) return;
         await RunBusyAsync(Loc.F("Téléchargement de SpokaPrint {0}...", update.Version.ToString(3)), async ct =>
         {

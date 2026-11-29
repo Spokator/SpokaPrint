@@ -15,6 +15,8 @@ internal static partial class Program
         switch (a.Positional(0)?.ToLowerInvariant())
         {
             case null or "show":
+                WriteLine($"{SpokaPrintProduct.VersionLabel} — {StoreEdition.EditionLabel}" +
+                    (StoreEdition.PackageFullName is { } package ? $" (paquet {package})" : ""), ConsoleColor.Gray);
                 WriteLine(AppPaths.Describe(), ConsoleColor.Gray);
                 WriteLine($"Moteur (pilotes, console) : {AppPaths.SettingsFile}", ConsoleColor.Gray);
                 Console.WriteLine(JsonSerializer.Serialize(new
@@ -83,6 +85,14 @@ internal static partial class Program
 
     private static async Task<int> SelfUpdateAsync(Args a, CancellationToken ct)
     {
+        if (StoreEdition.IsStoreEdition)
+        {
+            // Le Store installe les mises à jour : aucune requête vers GitHub, aucun installeur téléchargé.
+            WriteLine($"Version installée : {SpokaPrintProduct.Version.ToString(3)} ({StoreEdition.EditionLabel}).", ConsoleColor.White);
+            WriteLine(StoreEdition.UpdateMessage, ConsoleColor.Yellow);
+            WriteLine($"Page de SpokaPrint dans le Store : {StoreEdition.StoreLink}", ConsoleColor.Gray);
+            return ExitCodes.Ok;
+        }
         WriteLine($"Version installée : {SpokaPrintProduct.Version.ToString(3)} — recherche de la dernière version...", ConsoleColor.White);
         // Moteur 4.2 : source configurée (GitHub, console ou partage interne) ; une mise à jour dont l'empreinte ne peut
         // pas être vérifiée est signalée et jamais téléchargée.

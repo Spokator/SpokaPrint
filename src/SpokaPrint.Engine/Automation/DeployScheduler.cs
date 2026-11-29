@@ -94,12 +94,23 @@ public static class DeployScheduler
             $"Déploiement des imprimantes SpokaPrint ({o.ProfileSource.Trim()}). Journal : %ProgramData%\\SpokaPrint\\Logs.",
             BuildTriggers(o, now), runOnBattery: true, o.ExecutionLimit, executable, BuildArguments(o));
 
-    /// <summary>La tâche lance la ligne de commande installée dans Program Files (non modifiable par un utilisateur).</summary>
-    public static string? ValidateExecutable(string executable) =>
-        MaintenanceScheduler.ValidateExecutable(executable, SpokaPrintProduct.CliExecutable, SpokaPrintProduct.Name);
+    /// <summary>
+    /// La tâche lance la ligne de commande installée dans Program Files (non modifiable par un utilisateur). Jamais celle
+    /// d'un paquet du Microsoft Store (C:\Program Files\WindowsApps\…) : ce dossier versionné change à chaque mise à jour.
+    /// </summary>
+    public static string? ValidateExecutable(string executable)
+    {
+        if (StoreEdition.IsStoreEdition || StoreEdition.IsPackagedPath(executable)) return StoreEdition.ScheduleRefusal;
+        return MaintenanceScheduler.ValidateExecutable(executable, SpokaPrintProduct.CliExecutable, SpokaPrintProduct.Name);
+    }
+
+    /// <summary>Le déploiement automatique peut-il être activé par cette édition de SpokaPrint ?</summary>
+    public static bool IsAvailable => !StoreEdition.IsStoreEdition;
 
     public static async Task<(bool Ok, string Message)> EnableAsync(DeployScheduleOptions options, string executable, CancellationToken ct = default)
     {
+        // Édition Microsoft Store : refus avant tout autre contrôle (le motif utile est l'édition, pas les options).
+        if (!IsAvailable) return (false, StoreEdition.ScheduleRefusal);
         if (Validate(options) is { } problem) return (false, problem);
         if (ValidateExecutable(executable) is { } error) return (false, error);
         if (!Elevation.IsAdministrator()) return (false, "La création de la tâche planifiée nécessite les droits administrateur.");

@@ -91,6 +91,7 @@ internal static partial class Program
                                          [--startup-delay 2] [--logon-delay 1] [--max-duration 30]
                                          [--remove-unlisted] [--report-dir <dossier>]
                                    sans déclencheur indiqué : au démarrage du poste
+                                   (édition classique uniquement : indisponible dans l'édition Microsoft Store)
               spokaprint schedule status | run-now | disable
 
             CONFIGURATION ET MISE À JOUR
@@ -98,6 +99,7 @@ internal static partial class Program
                                    clés : SnmpCommunity, ScanParallelism, ConnectTimeoutMs, CsvDelimiter,
                                    ReadStatusDuringDiscovery, UseMicrosoftCatalog, PrinterCatalogUrl, ServerUrl, ServerToken
               spokaprint self-update [--check] [--yes]   Release GitHub de SpokaPrint, vérifiée (taille, SHA-256)
+                                   (édition Microsoft Store : mises à jour par le Store, rien n'est téléchargé)
               spokaprint version | --version
 
             Options communes : --verbose (détail), --quiet (erreurs seulement), --log <fichier> (journal complet)

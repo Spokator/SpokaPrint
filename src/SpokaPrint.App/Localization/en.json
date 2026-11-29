@@ -704,5 +704,16 @@
   "Site constructeur": "Manufacturer site",
   "Téléchargement du pilote vérifié...": "Downloading the verified driver...",
   "Création de l'imprimante...": "Creating the printer...",
-  "Création de l'imprimante IPP...": "Creating the IPP printer..."
+  "Création de l'imprimante IPP...": "Creating the IPP printer...",
+
+  // ---------------------------------------------------------------- édition Microsoft Store
+  "Édition Microsoft Store": "Microsoft Store edition",
+  "Édition classique": "Classic edition",
+  "édition classique uniquement": "classic edition only",
+  "Ouvrir dans le Microsoft Store": "Open in the Microsoft Store",
+  "Ouvrir la page de SpokaPrint dans le Microsoft Store": "Open the SpokaPrint page in the Microsoft Store",
+  "Télécharger l'édition classique": "Download the classic edition",
+  "Télécharger l'édition classique de SpokaPrint": "Download the classic edition of SpokaPrint",
+  "Édition Microsoft Store : SpokaPrint est mis à jour automatiquement par le Microsoft Store (Microsoft Store → Bibliothèque → Obtenir les mises à jour). SpokaPrint ne télécharge et n'installe lui-même aucune mise à jour.": "Microsoft Store edition: SpokaPrint is updated automatically by the Microsoft Store (Microsoft Store → Library → Get updates). SpokaPrint never downloads or installs updates itself.",
+  "Édition Microsoft Store : le déploiement automatique (tâche planifiée exécutée par le compte SYSTEM) n'est pas disponible. La tâche devrait lancer l'exécutable du paquet, dans un dossier WindowsApps qui change à chaque mise à jour du Store : elle cesserait de fonctionner. Pour automatiser le déploiement sur le parc, installez l'édition classique de SpokaPrint (installeur silencieux, Program Files) : https://github.com/Spokator/SpokaPrint/releases/latest": "Microsoft Store edition: automatic deployment (a scheduled task run by the SYSTEM account) is not available. The task would have to start the package's executable, in a WindowsApps folder that changes with every Store update: it would stop working. To automate deployment across your fleet, install the classic edition of SpokaPrint (silent installer, Program Files): https://github.com/Spokator/SpokaPrint/releases/latest"
 }

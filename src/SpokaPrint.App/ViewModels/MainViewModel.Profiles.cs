@@ -46,7 +46,7 @@ public sealed partial class MainViewModel
         TestContextCommand = new RelayCommand(TestContext, () => !IsBusy);
         BrowseSourceCommand = new RelayCommand(() => { if (BrowseProfile() is { } f) DeploySource = f; return Task.CompletedTask; });
         BrowseScheduleSourceCommand = new RelayCommand(() => { if (BrowseProfile() is { } f) ScheduleSource = f; return Task.CompletedTask; });
-        EnableScheduleCommand = new RelayCommand(EnableScheduleAsync, () => !IsBusy);
+        EnableScheduleCommand = new RelayCommand(EnableScheduleAsync, () => !IsBusy && DeployScheduler.IsAvailable);
         DisableScheduleCommand = new RelayCommand(DisableScheduleAsync, () => !IsBusy && ScheduleExists);
         RunScheduleCommand = new RelayCommand(RunScheduleAsync, () => !IsBusy && ScheduleExists);
 
@@ -492,7 +492,7 @@ public sealed partial class MainViewModel
             ScheduleExists = s.Exists;
             UpdateScheduleTile(s);
             ScheduleStatus = !s.Exists
-                ? Loc.T("Déploiement automatique désactivé sur ce poste.")
+                ? (DeployScheduler.IsAvailable ? Loc.T("Déploiement automatique désactivé sur ce poste.") : Loc.T(StoreEdition.ScheduleRefusal))
                 : Loc.F("Actif — {0}", s.TriggerSummary) + "\n" +
                   Loc.F("Prochaine exécution : {0} · dernière : {1}",
                       s.NextRun is { } n ? n.ToString("g") : "—",
@@ -508,6 +508,7 @@ public sealed partial class MainViewModel
 
     private async Task EnableScheduleAsync()
     {
+        if (!DeployScheduler.IsAvailable) { ScheduleStatus = "✗ " + Loc.T(StoreEdition.ScheduleRefusal); return; }
         var options = BuildScheduleOptions(out var error);
         if (options is null) { ScheduleStatus = "✗ " + Loc.T(error!); return; }
         if (DeployScheduler.ValidateExecutable(CliPath) is { } problem) { ScheduleStatus = "✗ " + problem; return; }
