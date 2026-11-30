@@ -1,9 +1,11 @@
 ﻿<#
 .SYNOPSIS
-  Génère l'icône de SpokaPrint (.ico multi-tailles) et les images de l'assistant d'installation.
+  Génère l'icône de SpokaPrint (.ico multi-tailles), les images de l'assistant d'installation et les visuels du paquet
+  MSIX / Microsoft Store (packaging\Assets, toutes les échelles).
   Même style que SpokaPilote (carré arrondi, dégradé bleu → sarcelle, pictogramme blanc) : une imprimante.
-  Usage : powershell -ExecutionPolicy Bypass -File tools\make-assets.ps1
+  Usage : powershell -ExecutionPolicy Bypass -File tools\make-assets.ps1 [-MsixOnly]
 #>
+param([switch]$MsixOnly)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
@@ -53,6 +55,44 @@ function Draw-Logo([System.Drawing.Graphics]$g, [float]$ox, [float]$oy, [float]$
         $g.FillRectangle($accent, ($ox + $s * 0.36), ($oy + $s * 0.74), ($s * 0.19), $line)
     }
 }
+
+# --- Visuels MSIX / Microsoft Store (packaging\Assets) ---
+# Noms qualifiés (scale-NNN, targetsize-NN) : le manifeste cite « Assets\Square44x44Logo.png » et Windows choisit la
+# variante via resources.pri (construit par scripts\build-store.ps1). $ratio : taille du logo dans l'image.
+function Save-Png([int]$w, [int]$h, [string]$path, [double]$ratio = 1.0) {
+    $bmp = New-Object System.Drawing.Bitmap($w, $h)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.Clear([System.Drawing.Color]::Transparent)
+    $size = [Math]::Round([Math]::Min($w, $h) * $ratio)
+    Draw-Logo $g ([Math]::Round(($w - $size) / 2)) ([Math]::Round(($h - $size) / 2)) $size $true
+    $g.Dispose()
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bmp.Dispose()
+}
+$pkgAssets = Join-Path $root 'packaging\Assets'
+New-Item -ItemType Directory -Force $pkgAssets | Out-Null
+Get-ChildItem $pkgAssets -Filter *.png -ErrorAction SilentlyContinue | Remove-Item
+# Échelles 100 à 400 % (facteur = échelle / 100).
+foreach ($s in 100, 125, 150, 200, 400) {
+    $k = $s / 100.0
+    Save-Png ([Math]::Ceiling(44 * $k)) ([Math]::Ceiling(44 * $k)) (Join-Path $pkgAssets "Square44x44Logo.scale-$s.png")
+    Save-Png ([Math]::Ceiling(150 * $k)) ([Math]::Ceiling(150 * $k)) (Join-Path $pkgAssets "Square150x150Logo.scale-$s.png") 0.66
+    Save-Png ([Math]::Ceiling(310 * $k)) ([Math]::Ceiling(150 * $k)) (Join-Path $pkgAssets "Wide310x150Logo.scale-$s.png") 0.66
+    Save-Png ([Math]::Ceiling(50 * $k)) ([Math]::Ceiling(50 * $k)) (Join-Path $pkgAssets "StoreLogo.scale-$s.png")
+    Save-Png ([Math]::Ceiling(620 * $k)) ([Math]::Ceiling(300 * $k)) (Join-Path $pkgAssets "SplashScreen.scale-$s.png") 0.6
+}
+# Barre des tâches, menu Démarrer, Explorateur : tailles exactes, sur plaque (accent) et sans plaque (unplated).
+foreach ($t in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+    Save-Png $t $t (Join-Path $pkgAssets "Square44x44Logo.targetsize-$t.png")
+    Save-Png $t $t (Join-Path $pkgAssets "Square44x44Logo.targetsize-${t}_altform-unplated.png")
+    Save-Png $t $t (Join-Path $pkgAssets "Square44x44Logo.targetsize-${t}_altform-lightunplated.png")
+}
+# Logo de la fiche du Store (300 × 300, téléversé dans Partner Center : pas dans le paquet).
+$storeDir = Join-Path $root 'packaging\Store'
+New-Item -ItemType Directory -Force $storeDir | Out-Null
+Save-Png 300 300 (Join-Path $storeDir 'StoreListing300.png')
+Write-Host "Visuels MSIX : $pkgAssets ; fiche du Store : $storeDir"
+if ($MsixOnly) { return }
 
 # --- Icône multi-résolution (entrées PNG) ---
 $sizes = 16, 24, 32, 48, 64, 128, 256

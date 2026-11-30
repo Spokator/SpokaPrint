@@ -10,3 +10,5 @@ dist/
 
 # Espace de travail des agents Claude Code (worktrees)
 .claude/
+dist-store/
+packaging/deps/

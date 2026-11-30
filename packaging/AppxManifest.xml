@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Manifeste MSIX de SpokaPrint (édition Microsoft Store).
+  Identité réservée dans Partner Center (Produit > Identité du produit), reprise par défaut par scripts\build-store.ps1 :
+    Package/Identity/Name                 Spokator.SpokaPrint
+    Package/Identity/Publisher            CN=1FBF4454-E4DA-41D2-BBA3-8C9433B84CE4
+    Package/Properties/PublisherDisplayName  Spokator
+  Les jetons __…__ sont remplacés par le script (version de Directory.Build.props + « .0 », architecture).
+  Textes localisés (fr-FR, en-US) : packaging\Strings\<langue>\Resources.resw ; visuels : packaging\Assets
+  (toutes les échelles, sélectionnées par resources.pri que le script construit avec makepri).
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 desktop4 rescap">
+
+  <Identity Name="__IDENTITY_NAME__"
+            Publisher="__PUBLISHER__"
+            Version="__VERSION__"
+            ProcessorArchitecture="__ARCH__" />
+
+  <Properties>
+    <DisplayName>SpokaPrint</DisplayName>
+    <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>ms-resource:PackageDescription</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26200.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="fr-FR" />
+    <Resource Language="en-US" />
+  </Resources>
+
+  <Applications>
+    <!-- Application graphique : démarre sans élévation (recherche, inventaire), « Relancer en administrateur » pour installer. -->
+    <Application Id="SpokaPrint" Executable="SpokaPrint.App.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="SpokaPrint"
+        Description="ms-resource:AppDescription"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="SpokaPrint" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+    </Application>
+
+    <!-- Ligne de commande : « spokaprint » disponible dans tout terminal (alias d'exécution), sans entrée dans le menu Démarrer. -->
+    <Application Id="SpokaPrintCli" Executable="spokaprint.exe" EntryPoint="Windows.FullTrustApplication"
+                 desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
+      <uap:VisualElements
+        DisplayName="ms-resource:CliDisplayName"
+        Description="ms-resource:CliDescription"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none" />
+      <Extensions>
+        <uap5:Extension Category="windows.appExecutionAlias" Executable="spokaprint.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:AppExecutionAlias desktop4:Subsystem="console">
+            <uap5:ExecutionAlias Alias="spokaprint.exe" />
+          </uap5:AppExecutionAlias>
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- Pilotes WHQL (Microsoft Update Catalog), catalogue d'imprimantes de l'organisation, console SpokaPilote (HTTPS). -->
+    <Capability Name="internetClient" />
+    <!-- Recherche et identification des imprimantes du réseau local (SNMP, IPP, ports 9100/515/631). -->
+    <Capability Name="privateNetworkClientServer" />
+    <!-- Application de bureau complète : API du spouleur d'impression, pnputil, WMI/CIM, module PrintManagement. -->
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Ajout d'imprimantes et de pilotes (opérations système) : élévation UAC à la demande (« Relancer en administrateur »). -->
+    <rescap:Capability Name="allowElevation" />
+  </Capabilities>
+</Package>
