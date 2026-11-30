@@ -40,7 +40,7 @@
 
   <Applications>
     <!-- Application graphique : démarre sans élévation (recherche, inventaire), « Relancer en administrateur » pour installer. -->
-    <Application Id="SpokaPrint" Executable="SpokaPrint.App.exe" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="SpokaPrint" Executable="SpokaPrint.App.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">
       <uap:VisualElements
         DisplayName="SpokaPrint"
         Description="ms-resource:AppDescription"
@@ -50,18 +50,9 @@
         <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" ShortName="SpokaPrint" />
         <uap:SplashScreen Image="Assets\SplashScreen.png" />
       </uap:VisualElements>
-    </Application>
-
-    <!-- Ligne de commande : « spokaprint » disponible dans tout terminal (alias d'exécution), sans entrée dans le menu Démarrer. -->
-    <Application Id="SpokaPrintCli" Executable="spokaprint.exe" EntryPoint="Windows.FullTrustApplication"
-                 desktop4:Subsystem="console" desktop4:SupportsMultipleInstances="true">
-      <uap:VisualElements
-        DisplayName="ms-resource:CliDisplayName"
-        Description="ms-resource:CliDescription"
-        BackgroundColor="transparent"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png"
-        AppListEntry="none" />
+      <!-- Ligne de commande : « spokaprint » dans tout terminal (alias d'exécution de l'application principale, en mode
+           console). Pas de seconde application sans entrée au menu Démarrer : le Store la refuse comme « application
+           headless » (AppListEntry="none", dérogation HeadlessAppBypass requise). -->
       <Extensions>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="spokaprint.exe" EntryPoint="Windows.FullTrustApplication">
           <uap5:AppExecutionAlias desktop4:Subsystem="console">
@@ -70,6 +61,7 @@
         </uap5:Extension>
       </Extensions>
     </Application>
+
   </Applications>
 
   <Capabilities>
