@@ -41,8 +41,26 @@ public static class SpokaPrintProduct
         {
             if (_initialized) return;
             AppIdentity.Use(Identity);
+            UsePackageLocalData();
             _initialized = true;
         }
+    }
+
+    /// <summary>
+    /// Édition Microsoft Store : le dossier commun reste %ProgramData%\SpokaPrint (jamais virtualisé par le paquet) ; les
+    /// écritures d'un processus non élevé et les préférences d'interface vont dans le dossier local du paquet
+    /// (<see cref="StoreEdition.PackageLocalDataFolder"/>) au lieu de %LocalAppData%\SpokaPrint, qu'un paquet redirigerait
+    /// sans que l'Explorateur le voie. Sans effet hors paquet et avec SPOKAPRINT_HOME.
+    /// </summary>
+    internal static void UsePackageLocalData()
+    {
+        if (StoreEdition.PackageLocalDataFolder(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)) is not { } local) return;
+        if (AppPaths.Layout is not { Mode: DataLocationMode.Installed } layout) return;
+        AppPaths.Layout = layout with
+        {
+            UserRoot = layout.UserRoot is null ? null : local,
+            UiPreferencesFile = Path.Combine(local, "ui.json"),
+        };
     }
 
     /// <summary>Version de SpokaPrint (celle de l'exécutable lancé).</summary>

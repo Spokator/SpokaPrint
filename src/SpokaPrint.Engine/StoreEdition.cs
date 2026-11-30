@@ -31,7 +31,9 @@ public static class StoreEdition
     private const int ErrorInsufficientBuffer = 122;
     private const int AppModelErrorNoPackage = 15700;
 
-    private static readonly Lazy<string?> Package = new(DetectPackageFullName);
+    // Identité de paquet, sinon dossier d'installation : un processus relancé hors du contexte du paquet (élévation par
+    // un chemin direct, par exemple) reste l'édition Store tant qu'il s'exécute depuis WindowsApps.
+    private static readonly Lazy<string?> Package = new(() => DetectPackageFullName() ?? PackageFullNameFromPath(AppContext.BaseDirectory));
     private static bool? _override;
 
     /// <summary>Nom complet du paquet MSIX (Spokator.SpokaPrint_1.2.1.0_x64__…), ou null hors paquet.</summary>
@@ -64,6 +66,33 @@ public static class StoreEdition
     public static bool IsPackagedPath(string? path) =>
         !string.IsNullOrWhiteSpace(path) &&
         path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(s => s.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Nom complet du paquet d'après le dossier d'installation (…\WindowsApps\&lt;Nom_Version_Arch_Ressource_Éditeur&gt;\…),
+    /// ou null.
+    /// </summary>
+    internal static string? PackageFullNameFromPath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var segments = path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        var i = Array.FindIndex(segments, s => s.Equals("WindowsApps", StringComparison.OrdinalIgnoreCase));
+        if (i < 0 || i + 1 >= segments.Length) return null;
+        var candidate = segments[i + 1];
+        return candidate.Split('_').Length == 5 ? candidate : null;
+    }
+
+    /// <summary>Nom de famille du paquet (Spokator.SpokaPrint_yys3fqva6g0jc) : nom + identifiant de l'éditeur.</summary>
+    public static string? PackageFamilyName =>
+        PackageFullName?.Split('_') is { Length: 5 } parts ? $"{parts[0]}_{parts[4]}" : null;
+
+    /// <summary>
+    /// Dossier local du paquet pour les écritures « utilisateur » (journaux, cache, rapports d'un processus non élevé) :
+    /// %LocalAppData%\Packages\&lt;famille&gt;\LocalCache\Local\SpokaPrint. Un paquet redirige déjà là tout nouveau
+    /// dossier créé dans %LocalAppData% ; l'utiliser explicitement rend ces fichiers visibles tels quels par
+    /// l'Explorateur et les autres programmes (« Journaux », « Ouvrir le dossier »), et Windows les supprime avec le paquet.
+    /// </summary>
+    public static string? PackageLocalDataFolder(string localAppData) =>
+        PackageFamilyName is { } family ? Path.Combine(localAppData, "Packages", family, "LocalCache", "Local", SpokaPrintProduct.Name) : null;
 
     /// <summary>Tests uniquement : simule l'édition Store (true), l'édition classique (false), ou rétablit la détection (null).</summary>
     internal static void OverrideForTests(bool? storeEdition) => _override = storeEdition;

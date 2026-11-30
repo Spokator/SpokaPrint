@@ -36,6 +36,31 @@ public class StoreEditionTests
     [InlineData(null, false)]
     public void Package_folders_are_recognised(string? path, bool packaged) => Assert.Equal(packaged, StoreEdition.IsPackagedPath(path));
 
+    [Theory]
+    [InlineData(@"C:\Program Files\WindowsApps\Spokator.SpokaPrint_1.2.1.0_x64__yys3fqva6g0jc\", "Spokator.SpokaPrint_1.2.1.0_x64__yys3fqva6g0jc")]
+    [InlineData(@"C:\Program Files\WindowsApps\Spokator.SpokaPrint_1.2.1.0_arm64__yys3fqva6g0jc\spokaprint.exe", "Spokator.SpokaPrint_1.2.1.0_arm64__yys3fqva6g0jc")]
+    [InlineData(@"C:\Program Files\WindowsApps\", null)]
+    [InlineData(@"C:\Program Files\SpokaPrint\", null)]
+    public void Package_full_name_is_read_from_the_install_folder(string path, string? expected) =>
+        Assert.Equal(expected, StoreEdition.PackageFullNameFromPath(path));
+
+    [Fact]
+    public void Package_local_folder_is_under_the_package_family()
+    {
+        StoreEdition.OverrideForTests(true);
+        try
+        {
+            Assert.Equal("Spokator.SpokaPrint_test", StoreEdition.PackageFamilyName);
+            Assert.Equal(@"C:\Users\tech\AppData\Local\Packages\Spokator.SpokaPrint_test\LocalCache\Local\SpokaPrint",
+                StoreEdition.PackageLocalDataFolder(@"C:\Users\tech\AppData\Local"));
+        }
+        finally
+        {
+            StoreEdition.OverrideForTests(null);
+        }
+        Assert.Null(StoreEdition.PackageLocalDataFolder(@"C:\Users\tech\AppData\Local"));
+    }
+
     [Fact]
     public void Scheduled_task_never_targets_a_package_executable()
     {
