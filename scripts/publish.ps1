@@ -61,8 +61,8 @@ $gui = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $out "Spo
 if ($gui.InternalName -notlike "SpokaPrint.App*") { throw "SpokaPrint.App.exe n'est pas l'interface graphique ($($gui.InternalName))." }
 
 # Contrôle de l'interface : elle doit s'ouvrir, afficher chaque page et chaque section, puis se fermer sans erreur,
-# en français et en anglais (sans --demo : 11 vues, aucune recherche sur le réseau). Données isolées (SPOKAPRINT_HOME) : rien n'est écrit dans %ProgramData%\SpokaPrint.
-$expected = 11
+# en français et en anglais (sans --demo : 12 vues, aucune recherche sur le réseau). Données isolées (SPOKAPRINT_HOME) : rien n'est écrit dans %ProgramData%\SpokaPrint.
+$expected = 12
 $env:SPOKAPRINT_HOME = Join-Path $env:TEMP "spokaprint-smoke-home"
 try {
     foreach ($lang in "fr", "en") {

@@ -246,7 +246,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsClassicEdition => !IsStoreEdition;
     public string EditionLabel => IsStoreEdition ? Loc.T("Édition Microsoft Store") : Loc.T("Édition classique");
     public string StoreUpdateMessage => Loc.T(StoreEdition.UpdateMessage);
-    public string StoreScheduleMessage => Loc.T(StoreEdition.ScheduleRefusal);
+    public string StoreScheduleMessage => Loc.T(StoreEdition.ScheduleUnavailable);
 
     private RelayCommand? _openStore, _openClassicInstaller;
     public RelayCommand OpenStoreCommand => _openStore ??= new RelayCommand(() => OpenPath(StoreEdition.StoreLink));

@@ -492,7 +492,7 @@ public sealed partial class MainViewModel
             ScheduleExists = s.Exists;
             UpdateScheduleTile(s);
             ScheduleStatus = !s.Exists
-                ? (DeployScheduler.IsAvailable ? Loc.T("Déploiement automatique désactivé sur ce poste.") : Loc.T(StoreEdition.ScheduleRefusal))
+                ? (DeployScheduler.IsAvailable ? Loc.T("Déploiement automatique désactivé sur ce poste.") : Loc.T("Indisponible dans l'édition Microsoft Store."))
                 : Loc.F("Actif — {0}", s.TriggerSummary) + "\n" +
                   Loc.F("Prochaine exécution : {0} · dernière : {1}",
                       s.NextRun is { } n ? n.ToString("g") : "—",
@@ -508,7 +508,7 @@ public sealed partial class MainViewModel
 
     private async Task EnableScheduleAsync()
     {
-        if (!DeployScheduler.IsAvailable) { ScheduleStatus = "✗ " + Loc.T(StoreEdition.ScheduleRefusal); return; }
+        if (!DeployScheduler.IsAvailable) { ScheduleStatus = "✗ " + Loc.T(StoreEdition.ScheduleUnavailable); return; }
         var options = BuildScheduleOptions(out var error);
         if (options is null) { ScheduleStatus = "✗ " + Loc.T(error!); return; }
         if (DeployScheduler.ValidateExecutable(CliPath) is { } problem) { ScheduleStatus = "✗ " + problem; return; }

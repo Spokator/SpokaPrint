@@ -59,12 +59,15 @@ public static class StoreEdition
         "Édition Microsoft Store : SpokaPrint est mis à jour automatiquement par le Microsoft Store (Microsoft Store → " +
         "Bibliothèque → Obtenir les mises à jour). SpokaPrint ne télécharge et n'installe lui-même aucune mise à jour.";
 
-    /// <summary>Refus de la tâche planifiée de déploiement (interface et « spokaprint schedule enable »).</summary>
-    public const string ScheduleRefusal =
+    /// <summary>Pourquoi la tâche planifiée de déploiement est indisponible (interface, à côté d'un bouton de téléchargement).</summary>
+    public const string ScheduleUnavailable =
         "Édition Microsoft Store : le déploiement automatique (tâche planifiée exécutée par le compte SYSTEM) n'est pas " +
         "disponible. La tâche devrait lancer l'exécutable du paquet, dans un dossier WindowsApps qui change à chaque mise " +
         "à jour du Store : elle cesserait de fonctionner. Pour automatiser le déploiement sur le parc, installez l'édition " +
-        "classique de SpokaPrint (installeur silencieux, Program Files) : " + ClassicInstallerUrl;
+        "classique de SpokaPrint (installeur silencieux, Program Files).";
+
+    /// <summary>Refus de la tâche planifiée de déploiement (« spokaprint schedule enable », moteur), avec le lien.</summary>
+    public const string ScheduleRefusal = ScheduleUnavailable + " Téléchargement : " + ClassicInstallerUrl;
 
     /// <summary>Le chemin désigne-t-il un exécutable d'un paquet MSIX (dossier WindowsApps) ?</summary>
     public static bool IsPackagedPath(string? path) =>

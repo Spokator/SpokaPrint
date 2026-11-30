@@ -102,7 +102,7 @@ public class StoreEditionTests
         var english = JsonSerializer.Deserialize<Dictionary<string, string>>(json,
             new JsonSerializerOptions { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
         Assert.Contains(StoreEdition.UpdateMessage, english.Keys);
-        Assert.Contains(StoreEdition.ScheduleRefusal, english.Keys);
-        Assert.Contains(StoreEdition.ClassicInstallerUrl, english[StoreEdition.ScheduleRefusal]);
+        Assert.Contains(StoreEdition.ScheduleUnavailable, english.Keys);
+        Assert.StartsWith(StoreEdition.ScheduleUnavailable, StoreEdition.ScheduleRefusal);
     }
 }

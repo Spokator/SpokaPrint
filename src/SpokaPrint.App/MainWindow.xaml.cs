@@ -140,6 +140,8 @@ public partial class MainWindow : Window
         await ShotAsync(folder, "5a-parametres", MainViewModel.SettingsPage);
         await ShotAsync(folder, "5b-parametres-poste", action: () => SettingsView.ScrollToSection("SettingsComputer"));
         await ShotAsync(folder, "5c-parametres-nettoyage", action: () => SettingsView.ScrollToSection("SettingsCleanup"));
+        // À propos : version, édition (classique ou Microsoft Store) et mises à jour.
+        await ShotAsync(folder, "5d-parametres-a-propos", action: () => SettingsView.ScrollToSection("SettingsAbout"));
 
         if (Loc.IsEnglish)
         {
