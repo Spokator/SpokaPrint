@@ -73,7 +73,14 @@ se traduisent avec `{l:Tr 'texte'}` (ils ne sont pas dans l'arbre parcouru par `
 .\scripts\publish.ps1 -Arch x64            # dist\app-x64 + contrôles (CLI, interface fr/en)
 .\scripts\build-installer.ps1              # dist\SpokaPrint-Setup-<v>.exe et SpokaPrint-Installer-<v>-arm64.exe
 .\scripts\release.ps1 [-Draft]             # Release GitHub vX.Y.Z (notes du CHANGELOG)
+.\scripts\build-store.ps1                  # dist-store\SpokaPrint-<v>.msixbundle (Microsoft Store, non signé)
+.\scripts\build-store.ps1 -TestSign        # même lot signé par un certificat de test (essai sur un poste de test)
+.\scripts\screenshots.ps1                  # dist-store\captures\store-*.png (fiche Store, mode démonstration)
 ```
+
+Édition Microsoft Store : voir [PUBLICATION-STORE.md](PUBLICATION-STORE.md) (manifeste `packaging\AppxManifest.xml`,
+visuels `packaging\Assets` générés par `tools\make-assets.ps1 -MsixOnly`, comportement propre à l'édition dans
+`src\SpokaPrint.Engine\StoreEdition.cs`).
 
 Signature facultative avec les outils du moteur (`external\SpokaPilote\scripts\signing.ps1`, variables
 `SPOKAPILOTE_SIGN_*`, voir `external\SpokaPilote\docs\SIGNATURE.md`).

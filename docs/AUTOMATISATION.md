@@ -58,6 +58,10 @@ Clés de `config set` : `SnmpCommunity`, `ScanParallelism` (1-256), `ConnectTime
 
 ## Tâche planifiée
 
+> Édition classique uniquement (installeur, `Program Files\SpokaPrint`). L'édition Microsoft Store refuse
+> `schedule enable` : la tâche, exécutée en SYSTEM, devrait viser l'exécutable du paquet, dont le dossier
+> (`WindowsApps\…`) change à chaque mise à jour du Store.
+
 ```powershell
 spokaprint schedule enable --profile \\srv\deploiement\imprimantes.json --at-startup --at-logon `
     --daily 12:30 --random-delay 45 --report-dir \\srv\rapports
