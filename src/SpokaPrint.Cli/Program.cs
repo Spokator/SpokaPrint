@@ -104,7 +104,7 @@ internal static partial class Program
             var full = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(full)!);
             _runLog = new StreamWriter(full, append: true, new UTF8Encoding(true)) { AutoFlush = true };
-            _runLog.WriteLine($"=== {SpokaPrintProduct.VersionLabel} ({StoreEdition.EditionLabel}) — {DateTime.Now:yyyy-MM-dd HH:mm:ss} — {Environment.MachineName} ({Environment.UserName}) ===");
+            _runLog.WriteLine($"=== {SpokaPrintProduct.VersionLabel} ({StoreEdition.EditionLabel}{(StoreEdition.IsStoreEdition && !StoreEdition.HasPackageIdentity ? ", hors du contexte du paquet" : "")}) — {DateTime.Now:yyyy-MM-dd HH:mm:ss} — {Environment.MachineName} ({Environment.UserName}) ===");
             _runLog.WriteLine($"Commande : spokaprint {string.Join(' ', Environment.GetCommandLineArgs().Skip(1))}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

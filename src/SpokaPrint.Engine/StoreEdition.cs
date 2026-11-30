@@ -33,8 +33,12 @@ public static class StoreEdition
 
     // Identité de paquet, sinon dossier d'installation : un processus relancé hors du contexte du paquet (élévation par
     // un chemin direct, par exemple) reste l'édition Store tant qu'il s'exécute depuis WindowsApps.
-    private static readonly Lazy<string?> Package = new(() => DetectPackageFullName() ?? PackageFullNameFromPath(AppContext.BaseDirectory));
+    private static readonly Lazy<string?> Identity = new(DetectPackageFullName);
+    private static readonly Lazy<string?> Package = new(() => Identity.Value ?? PackageFullNameFromPath(AppContext.BaseDirectory));
     private static bool? _override;
+
+    /// <summary>Le processus a-t-il l'identité du paquet (et pas seulement son dossier) ? Pour le diagnostic.</summary>
+    public static bool HasPackageIdentity => _override ?? Identity.Value is not null;
 
     /// <summary>Nom complet du paquet MSIX (Spokator.SpokaPrint_1.2.1.0_x64__…), ou null hors paquet.</summary>
     public static string? PackageFullName => _override switch

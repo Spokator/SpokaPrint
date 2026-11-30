@@ -16,7 +16,7 @@ internal static partial class Program
         {
             case null or "show":
                 WriteLine($"{SpokaPrintProduct.VersionLabel} — {StoreEdition.EditionLabel}" +
-                    (StoreEdition.PackageFullName is { } package ? $" (paquet {package})" : ""), ConsoleColor.Gray);
+                    (StoreEdition.PackageFullName is { } package ? $" (paquet {package}{(StoreEdition.HasPackageIdentity ? "" : ", exécuté hors du contexte du paquet")})" : ""), ConsoleColor.Gray);
                 WriteLine(AppPaths.Describe(), ConsoleColor.Gray);
                 WriteLine($"Moteur (pilotes, console) : {AppPaths.SettingsFile}", ConsoleColor.Gray);
                 Console.WriteLine(JsonSerializer.Serialize(new
