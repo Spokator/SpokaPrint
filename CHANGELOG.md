@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 1.2.1 — 30/11/2026
+
+**Édition Microsoft Store** : SpokaPrint est aussi distribué en paquet MSIX sur le Microsoft Store (identifiant
+9MZ175L5G06F), x64 et ARM64, signé par Microsoft et mis à jour par le Store.
+
+- **Mises à jour** : dans l'édition Store, SpokaPrint ne télécharge ni n'installe aucune mise à jour ; *Paramètres →
+  À propos* et `spokaprint self-update` renvoient vers le Store.
+- **Déploiement automatique** : la tâche planifiée SYSTEM n'est pas proposée par l'édition Store (le dossier du paquet
+  change à chaque mise à jour) ; l'interface et `spokaprint schedule enable` l'expliquent et renvoient vers
+  l'installeur classique pour le parc. Une tâche ne vise jamais un exécutable de paquet (dossier WindowsApps).
+- **Données** : `%ProgramData%\SpokaPrint` reste le dossier commun (non virtualisé, partagé avec l'édition classique) ;
+  sans élévation, journaux, cache et préférences vont dans le dossier local du paquet, visible dans l'Explorateur et
+  supprimé à la désinstallation.
+- Ligne de commande `spokaprint` par alias d'exécution ; ajout d'imprimantes avec élévation à la demande, comme
+  l'édition classique. `spokaprint config show` indique l'édition.
+- Construction : `scripts\build-store.ps1` (lot `.msixbundle`, visuels à toutes les échelles, textes fr-FR/en-US),
+  captures de la fiche Store (`scripts\screenshots.ps1`) ; procédure dans [docs/PUBLICATION-STORE.md](docs/PUBLICATION-STORE.md).
+
 ## 1.2.0 — 30/11/2026
 
 Moteur **SpokaPilote 4.2.0**.

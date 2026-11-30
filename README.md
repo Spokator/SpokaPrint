@@ -18,7 +18,7 @@ d'organisation. Conçu pour les techniciens qui gèrent des milliers de postes r
 | Parc | Profils sur un partage, en HTTPS ou publiés par la console SpokaPilote ; tâche planifiée SYSTEM ; rapports par poste |
 | Plateformes | Windows 10 1809+ et Windows 11, **x64 et ARM64** |
 | Technologie | .NET 10 LTS, WPF ; moteur de confiance partagé avec [SpokaPilote](https://github.com/Spokator/SpokaPilote) |
-| Distribution | [Installeur](https://github.com/Spokator/SpokaPrint/releases/latest) x64 / ARM64, installation silencieuse, mise à jour automatique |
+| Distribution | [Installeur](https://github.com/Spokator/SpokaPrint/releases/latest) x64 / ARM64 (installation silencieuse, mise à jour automatique) ou [Microsoft Store](https://apps.microsoft.com/detail/9MZ175L5G06F) |
 
 ![Accueil : ajouter une imprimante, mes imprimantes](docs/images/accueil.png)
 
@@ -53,6 +53,18 @@ SpokaPrint reprend le moteur de SpokaPilote (sous-module `external/SpokaPilote`)
 
 ## Installation
 
+**Deux éditions**, mêmes fonctions sur le poste :
+
+| | Installeur classique | Microsoft Store |
+|---|---|---|
+| Pour | les techniciens et **le parc** (GPO, Intune, RMM) | un poste, sans avertissement SmartScreen |
+| Installation | `Program Files\SpokaPrint`, silencieuse possible | Microsoft Store (`ms-windows-store://pdp/?productid=9MZ175L5G06F`), `winget install --id 9MZ175L5G06F --source msstore` |
+| Mises à jour | SpokaPrint (Releases GitHub vérifiées, console ou partage interne) | le Microsoft Store, automatiquement |
+| Commande `spokaprint` | ajoutée au PATH | alias d'exécution `spokaprint` |
+| Déploiement automatique (tâche SYSTEM) | oui | non : utilisez l'installeur classique sur le parc |
+
+### Installeur classique
+
 Téléchargez la dernière version : [`SpokaPrint-Setup-<version>.exe`](https://github.com/Spokator/SpokaPrint/releases/latest)
 (PC Intel/AMD) ou `SpokaPrint-Installer-<version>-arm64.exe` (PC ARM64). Installation dans `Program Files\SpokaPrint`,
 commande `spokaprint` ajoutée au PATH.
@@ -63,6 +75,15 @@ Sur un parc (GPO, Intune, RMM), en administrateur ou en SYSTEM :
 SpokaPrint-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 spokaprint schedule enable --profile \\srv\deploiement\imprimantes.json --at-startup --at-logon --report-dir \\srv\rapports
 ```
+
+### Microsoft Store
+
+[SpokaPrint sur le Microsoft Store](https://apps.microsoft.com/detail/9MZ175L5G06F) (ou `winget install --id 9MZ175L5G06F --source msstore`) :
+paquet signé par Microsoft, x64 et ARM64, mis à jour par le Store. L'interface et la commande `spokaprint` (alias
+d'exécution) sont identiques ; l'ajout d'imprimantes demande toujours les droits administrateur (« Relancer en
+administrateur »). Les données restent dans `%ProgramData%\SpokaPrint`, partagées avec l'édition classique.
+Le déploiement automatique par tâche planifiée SYSTEM n'est pas proposé par cette édition : pour le parc, installez
+l'édition classique. Publication : [docs/PUBLICATION-STORE.md](docs/PUBLICATION-STORE.md).
 
 ## Démarrage rapide
 
