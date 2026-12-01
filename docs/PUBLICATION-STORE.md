@@ -204,3 +204,28 @@ reports stay on the PC (`%ProgramData%\SpokaPrint`) or on the shares chosen by t
 
 Signature configurée comme pour les installeurs (`SPOKAPILOTE_SIGN_*`, voir `external\SpokaPilote\docs\SIGNATURE.md`) ;
 l'éditeur du paquet doit être exactement le sujet du certificat, et ce paquet n'a alors plus l'identité réservée du Store.
+
+## Historique de certification
+
+- **30/11/2026** : première soumission. Paquet refusé à l'envoi (« headless app » : la ligne de commande était une seconde
+  application invisible) ; corrigé en alias d'exécution de l'application principale.
+- **01/12/2026** : certification échouée, politique 10.6.3 : capacité `allowElevation` **refusée** (justification jugée
+  insuffisante). Resoumis le jour même avec la justification détaillée ci-dessous.
+- Si le refus est confirmé : retirer `allowElevation` et faire réaliser les opérations administrateur par un outil
+  système lancé avec l'invite UAC (pnputil, PowerShell), ou présenter l'édition Store comme analyse seule.
+
+Champ « Why do you need allowElevation » (500 caractères max) :
+
+> Windows reserves printer driver installation to administrators (pnputil, Add-PrinterDriver; Point and Print restricted to admins since KB5005010): no less-privileged API exists. The app runs asInvoker; discovery, driver download and signature/model checks run unelevated. UAC is requested only when the user clicks an action that changes the PC. See certification notes for full details and our assurance statement. Support: https://github.com/Spokator/SpokaPrint/issues
+
+Ajout aux notes de certification (page « Additional Testing Information ») :
+
+```text
+ALLOWELEVATION - RECONSIDERATION REQUEST (expanded justification)
+1. Why it is required. SpokaPrint's core function is to add a network printer with a verified driver. Windows itself reserves each step to administrators: adding a driver package to the driver store (pnputil /add-driver), registering a printer driver (Add-PrinterDriver), creating a TCP/IP port and a print queue (Add-PrinterPort, Add-Printer). Since KB5005010 (August 2021, PrintNightmare mitigations), even Point and Print driver installation requires administrator rights by default (RestrictDriverInstallationToAdministrators). Without elevation the app can only show what it would do.
+2. Alternatives explored. (a) Running without elevation: impossible for the steps above, Windows returns "access denied". (b) Point and Print from a print server: requires a server infrastructure and is admin-only by default since 2021. (c) A background NT service or scheduled task running as SYSTEM: rejected, it would be a permanent elevated component (and a policy 10.2.4 concern); the Store edition has none. (d) On-demand elevation of the app through the standard UAC prompt is the least privileged option that works, and the user sees and approves every elevation.
+3. Least privilege. The app manifest uses asInvoker: the app always starts as a standard user. Network discovery (read-only SNMP/IPP), inventory, driver search, driver download and verification, profile editing and simulation all run unelevated. Elevation is requested only when the user explicitly chooses an action that changes the PC ("Install", "Remove") and clicks "Restart as administrator"; never at startup, never in the background, never silently.
+4. Safeguards. Drivers come only from the Microsoft Update Catalog (WHQL, over HTTPS), the organization's own driver repository, or Windows' built-in IPP class driver. Each package's digital signature and its match with the printer model are verified before installation. The app's data folder (%ProgramData%\SpokaPrint) is restricted to administrators when running elevated, so a standard user cannot plant files that the elevated process would use. Printer names and addresses are validated before use. A simulation mode shows every change before it is made. Nothing is installed without an explicit user action.
+5. What is written while elevated: the Windows driver store (through pnputil), the print spooler configuration (drivers, ports and print queues through the PrintManagement module) and %ProgramData%\SpokaPrint (logs, cache, reports). Nothing else.
+6. Assurance. We, Spokator, confirm that the allowElevation capability is and will be used only for the purposes stated above (adding, configuring and removing printers and their drivers at the user's explicit request) and that the elevated process writes only to the locations listed in point 5. No telemetry, no ads, no third-party software installed. Support and developer contact: https://github.com/Spokator/SpokaPrint/issues - website: https://github.com/Spokator/SpokaPrint
+```
