@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Configuration d'artefact SignPath « programmes » (.github/workflows/release.yml) : archive contenant app-x64/ et
+     app-arm64/ (dist/ après scripts/publish.ps1). Seuls les fichiers propres à SpokaPrint sont signés (nom de produit
+     « SpokaPrint ») ; le moteur commun SpokaPilote.Core.dll (projet SpokaPilote), le runtime .NET et les bibliothèques
+     Microsoft ne le sont pas avec ce certificat. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file-set>
+      <!-- SpokaPrint.App.exe, spokaprint.exe (la casse est ignorée), pour x64 et ARM64 -->
+      <include path="**/SpokaPrint*.exe" min-matches="4" max-matches="unbounded" />
+      <!-- SpokaPrint.App.dll, spokaprint.dll, SpokaPrint.Engine.dll, pour x64 et ARM64 -->
+      <include path="**/SpokaPrint*.dll" min-matches="6" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+  </zip-file>
+</artifact-configuration>

@@ -117,6 +117,15 @@ Les profils d'imprimantes de SpokaPilote (commande `spokapilote printers export-
 reste en version 1 (lisible par toutes les versions de SpokaPilote) tant qu'il n'utilise pas les critères Active
 Directory, qui exigent la version 2.
 
+## Code signing policy
+
+Signature de code gratuite : *Free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org)* (demande en cours ; tant qu'elle n'est pas acceptée, les installeurs ne sont
+pas signés). Les versions signées sont construites par GitHub Actions depuis ce dépôt (et le moteur commun de SpokaPilote) et chaque signature est approuvée à
+la main. Auteurs, relecteurs et approbateurs : [Spokator](https://github.com/Spokator). Confidentialité : aucune donnée
+envoyée à l'éditeur ([politique de confidentialité](https://spokator.github.io/SpokaPilote/confidentialite.html)).
+Politique complète : [https://spokator.github.io/SpokaPilote/signature.html](https://spokator.github.io/SpokaPilote/signature.html).
+
 ## Licence
 
 [MIT](LICENSE) — © 2026 Spokator.
