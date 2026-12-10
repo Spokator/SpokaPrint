@@ -59,3 +59,19 @@ Write-Host "OK -> https://github.com/$repo/releases/tag/$tag" -ForegroundColor G
 if ((Get-AuthenticodeSignature $setup).Status -eq "NotSigned") {
     Write-Host "Installeurs non signés (SmartScreen peut avertir) : voir external\SpokaPilote\docs\SIGNATURE.md." -ForegroundColor Yellow
 }
+
+# Manifestes winget de cette version (URL + SHA-256 des installeurs publiés), commités dans packaging\winget\<version>.
+# Soumission : voir external\SpokaPilote\docs\DISTRIBUTION.md (identifiant Spoka.SpokaPrint).
+if (-not $Draft) {
+    try {
+        & "$PSScriptRoot\winget-manifest.ps1" -Version $version
+        $ErrorActionPreference = "Continue" # progression de git sur stderr : on lit les codes de sortie
+        git add "packaging/winget/$version"
+        git commit -q -m "winget : manifestes $version"
+        if ($LASTEXITCODE -eq 0) { git push origin HEAD }
+        $ErrorActionPreference = "Stop"
+    }
+    catch {
+        Write-Host "Manifestes winget non générés : $($_.Exception.Message) (relancez .\scripts\winget-manifest.ps1)" -ForegroundColor Yellow
+    }
+}
