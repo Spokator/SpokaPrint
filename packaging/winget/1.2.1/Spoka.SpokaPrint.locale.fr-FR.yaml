@@ -1,5 +1,5 @@
 # Généré par scripts/winget-manifest.ps1 — ne pas modifier à la main.
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
 
 PackageIdentifier: Spoka.SpokaPrint
 PackageVersion: 1.2.1
@@ -47,4 +47,4 @@ ReleaseNotes: |-
     captures de la fiche Store (`scripts\screenshots.ps1`) ; procédure dans [docs/PUBLICATION-STORE.md](docs/PUBLICATION-STORE.md).
 ReleaseNotesUrl: https://github.com/Spokator/SpokaPrint/releases/tag/v1.2.1
 ManifestType: defaultLocale
-ManifestVersion: 1.10.0
+ManifestVersion: 1.28.0
